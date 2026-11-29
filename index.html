@@ -447,8 +447,8 @@ function setStatus(kind) {
 }
 
 /* ---------- online sync (Supabase) ---------- */
-const SB_URL = "";   // Supabase Project URL, e.g. https://abcd1234.supabase.co
-const SB_KEY = "";   // Supabase anon / publishable key (public by design)
+const SB_URL = "https://ddoqyivpardoembhuczo.supabase.co";   // Supabase Project URL
+const SB_KEY = "sb_publishable_eh7FRJxahTXH0dc9iWBTwQ_SjI32CPj"; // Supabase publishable key (public by design)
 const isOnlineMode = () => !!(SB_URL && SB_KEY);
 let code = null;
 try { code = localStorage.getItem("wb-code"); } catch (e) {}
