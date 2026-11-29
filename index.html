@@ -350,7 +350,7 @@ const T = {
     flatNo: "Flat no.", meterNo: "Meter no.", oldReading: "Old reading", group: "Main meter group",
     common: "Common use", flatsUsed: "Flats used", mainUsed: "Main meter used",
     split: "Add +{k} units to each of {n} flats", splitDone: "+{k} units added to each flat", needAll: "Enter all readings in this group to work out common use.",
-    lower: "New reading is lower than old ({o}).", meterHint: "Meter {m} + {e} added", reset: "Undo",
+    lower: "New reading must be the same or more than old ({o}). Please check.", meterHint: "Meter {m} + {e} added", reset: "Undo",
     saving: "Saving…", saved: "Saved", saveErr: "Not saved. Phone storage may be full.",
     loading: "Loading readings…", slow: "Readings are taking long to load. Check the internet connection.",
     noDb: "Readings can't be saved in this view. Open this page in Claude while signed in.",
@@ -383,7 +383,7 @@ const T = {
     flatNo: "फ्लैट नं.", meterNo: "मीटर नं.", oldReading: "पुरानी रीडिंग", group: "मुख्य मीटर समूह",
     common: "साझा खपत", flatsUsed: "फ्लैट खपत", mainUsed: "मुख्य मीटर खपत",
     split: "हर फ्लैट में +{k} यूनिट जोड़ें ({n} फ्लैट)", splitDone: "हर फ्लैट में +{k} यूनिट जोड़े गए", needAll: "साझा खपत के लिए इस समूह की सभी रीडिंग भरें।",
-    lower: "नई रीडिंग पुरानी ({o}) से कम है।", meterHint: "मीटर {m} + {e} जोड़े", reset: "हटाएँ",
+    lower: "नई रीडिंग पुरानी ({o}) के बराबर या ज़्यादा होनी चाहिए। कृपया जाँचें।", meterHint: "मीटर {m} + {e} जोड़े", reset: "हटाएँ",
     saving: "सेव हो रहा है…", saved: "सेव हो गया", saveErr: "सेव नहीं हुआ। फोन की मेमोरी भरी हो सकती है।",
     loading: "रीडिंग लोड हो रही है…", slow: "रीडिंग लोड होने में देर हो रही है। इंटरनेट देखें।",
     noDb: "इस व्यू में रीडिंग सेव नहीं हो सकती। Claude में साइन इन करके यह पेज खोलें।",
@@ -419,7 +419,10 @@ let pending = new Set(), saveTimer = null, dirty = false, inflight = false;
 /* ---------- maths ---------- */
 const parseNum = s => { s = String(s ?? "").replace(/,/g, "").trim(); if (s === "") return null; const n = Number(s); return Number.isFinite(n) ? n : null; };
 const round2 = n => Math.round(n * 100) / 100;
-const meterUnits = r => (r.new != null && r.old != null) ? round2(r.new - r.old) : null;
+/* a new reading only counts when it is the same or higher than the old reading */
+const isLower = r => r.new != null && r.old != null && r.new < r.old;
+const hasReading = r => r.new != null && !isLower(r);
+const meterUnits = r => (r.new != null && r.old != null && !isLower(r)) ? round2(r.new - r.old) : null;
 const unitsOf = r => { const m = meterUnits(r); return m == null ? null : round2(m + (r.extra || 0)); };
 const amountOf = (r, rate) => { if (r.main) return null; const u = unitsOf(r); return u == null ? null : round2(u * (rate || 0) + (r.dues || 0)); };
 const money = n => "₹" + Number(n).toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -743,9 +746,9 @@ function refreshDerived() {
       const mu = meterUnits(r), u = unitsOf(r);
       const hint = card.querySelector('[data-f="hint"]');
       const newIn = card.querySelector('[data-k="new"]');
-      const bad = mu != null && mu < 0;
+      const bad = isLower(r);
       newIn.classList.toggle("bad", bad);
-      card.classList.toggle("filled", r.new != null && !bad);
+      card.classList.toggle("filled", hasReading(r));
       if (r.main) {
         card.querySelector('[data-f="mu"]').textContent = mu == null ? "—" : mu;
         hint.className = "hint" + (bad ? " warn" : "");
@@ -771,17 +774,17 @@ function refreshDerived() {
   document.querySelectorAll("#list .group").forEach(g => {
     const main = mo.rows.find(x => x.id === g.dataset.main); const el = g.querySelector('[data-f="gprog"]');
     if (!main || !el) return;
-    const fl = linkedOf(main); el.textContent = fl.length ? fl.filter(f => f.new != null).length + "/" + fl.length : "";
+    const fl = linkedOf(main); el.textContent = fl.length ? fl.filter(hasReading).length + "/" + fl.length : "";
   });
   // tab counts
   blocksOf(mo).forEach(b => {
     const flats = mo.rows.filter(r => r.block === b && !r.main);
-    const n = flats.filter(r => r.new != null).length;
+    const n = flats.filter(hasReading).length;
     const el = document.querySelector(`[data-count="${CSS.escape(b)}"]`);
     if (el) { el.textContent = n + "/" + flats.length; el.parentElement.classList.toggle("done", flats.length > 0 && n === flats.length); }
   });
   const flats = rowsOf(curBlock).filter(r => !r.main);
-  const n = flats.filter(r => r.new != null).length;
+  const n = flats.filter(hasReading).length;
   $("progress").textContent = t("entered", { n, t: flats.length });
   const total = round2(flats.reduce((s, r) => s + (amountOf(r, rate) || 0), 0));
   $("bar-label").textContent = curBlock ? t("blockTotal", { b: curBlock }) + " · " + n + "/" + flats.length : "";
@@ -878,7 +881,7 @@ $("add-main").onclick = () => addRow(true);
 function closeConfirm() { $("next-confirm").hidden = true; $("start-next").hidden = false; }
 $("start-next").onclick = () => {
   const mo = M(); if (!mo) return;
-  const missing = mo.rows.filter(r => !r.main && r.new == null).length;
+  const missing = mo.rows.filter(r => !r.main && !hasReading(r)).length;
   $("next-missing").hidden = !missing;
   $("next-missing").textContent = missing ? t("missing", { n: missing }) : "";
   $("next-confirm").hidden = false; $("start-next").hidden = true;
@@ -887,7 +890,7 @@ $("start-next").onclick = () => {
 $("next-no").onclick = closeConfirm;
 $("next-yes").onclick = () => {
   const mo = M(); if (!mo) return;
-  const rows = mo.rows.map(r => ({ ...r, old: r.new != null ? r.new : r.old, new: null, extra: 0, dues: 0 }));
+  const rows = mo.rows.map(r => ({ ...r, old: hasReading(r) ? r.new : r.old, new: null, extra: 0, dues: 0 }));
   createMonth(nextId(curMonth), rows, mo.rate, mo.wa || "");
 };
 function createMonth(id, rows, rate = 0, wa = "") {
@@ -962,7 +965,7 @@ function buildPdf(block) {
     if (mu != null) unitTxt = (!r.main && r.extra) ? `${mu}+${r.extra}=${u}` : String(u ?? mu);
     const a = amountOf(r, rate); if (a != null) total += a;
     const linkedNames = r.main ? rowsOf(block).filter(f => !f.main && f.link === r.id).map(f => f.flat).join(", ") : "";
-    return [r.main ? "MAIN METER" + (linkedNames ? "\n(" + linkedNames + ")" : "") : (r.flat || ""), r.meter || "", numTxt(r.old), numTxt(r.new), unitTxt,
+    return [r.main ? "MAIN METER" + (linkedNames ? "\n(" + linkedNames + ")" : "") : (r.flat || ""), r.meter || "", numTxt(r.old), hasReading(r) ? numTxt(r.new) : "", unitTxt,
       r.main ? "" : (r.dues ? rs(r.dues) : "-"), r.main ? "" : rs(a), ""];
   });
   body.push([{ content: "TOTAL", colSpan: 6, styles: { halign: "right", fontStyle: "bold" } }, { content: rs(round2(total)), styles: { fontStyle: "bold" } }, ""]);
