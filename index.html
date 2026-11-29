@@ -123,6 +123,16 @@ button { cursor: pointer; }
 .hint:empty { display: none; }
 .calc { font-size: 1rem; color: var(--ink); font-weight: 600; background: var(--accent-soft); border-radius: 8px; padding: 4px 10px; align-self: flex-start; }
 .calc:empty { display: none; }
+.stage { display: flex; flex-direction: column; gap: 10px; border-color: var(--accent); background: var(--accent-soft); }
+.stage p { margin: 0; font-size: 1.05rem; font-weight: 600; }
+.stage.locked { border-color: var(--ok); background: var(--ok-bg); }
+.recv:empty { display: none; }
+.recv { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.recv-btn { width: 100%; min-height: 56px; border: 2px solid var(--ok); border-radius: 12px; background: var(--surface); color: var(--ok); font-size: 1.15rem; font-weight: 700; padding: 8px 14px; }
+.recv-done { flex: 1; font-size: 1.1rem; font-weight: 700; color: var(--ok); }
+.card.paid { background: var(--ok-bg); border-color: var(--ok); }
+.f input[readonly] { background: transparent; border-color: transparent; padding-left: 0; }
+.f input.new-in[readonly] { background: transparent; border-color: transparent; }
 .calc.warn { background: var(--warn-bg); color: var(--warn); }
 .hint.warn { color: var(--warn); font-weight: 600; }
 .mini { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 2px 10px; font-size: 0.9rem; color: var(--accent); min-height: 34px; }
@@ -247,6 +257,11 @@ button { cursor: pointer; }
     <button id="edit-toggle" class="link-btn" type="button"></button>
   </div>
 
+  <div class="panel stage" id="stage-note" hidden>
+    <p id="stage-text"></p>
+    <button id="unlock-btn" class="ghost-btn" type="button" hidden></button>
+  </div>
+
   <main class="list" id="list">
     <div class="empty-state" id="loading-state"><span id="t-loading">Loading readings…</span></div>
   </main>
@@ -257,6 +272,7 @@ button { cursor: pointer; }
   </div>
 
   <section class="panel next-wrap" id="next-section" hidden>
+    <p id="next-wait" class="muted-line" hidden></p>
     <button id="start-next" class="ghost-btn" type="button"></button>
     <div id="next-confirm" class="next-wrap" hidden>
       <p id="next-help"></p>
@@ -359,6 +375,12 @@ const T = {
     lower: "New reading must be the same or more than old ({o}). Please check.",
     high: "Very high: {u} units this month. Please check the reading.",
     duesNoReading: "Dues {d} will be added once the new reading is entered.",
+    recvBtn: "Mark {a} received", recvDone: "✓ Received {a} · {d}",
+    lockedNote: "PDF made on {d}. Readings are locked. Tap a flat's green button when it pays.",
+    unlock: "Change readings", paidCount: "Block {b} received {n}/{t}", paidAmt: "{p} of {a}",
+    pdfToCollect: "All readings done for Block {b}. Make the PDF (button at the bottom) to start marking payments.",
+    nextWait: "You can start {m} after every flat in all blocks has a new reading. {n} still left.",
+    tabPaid: "Paid {n}/{t}",
     duesHigh: "Dues {d} looks high. Please check.",
     spike: "{u} units is much more than last month ({p} units). Please check the reading.",
     zeroUse: "0 units this month, but last month was {p} units. Please check the reading.",
@@ -399,6 +421,12 @@ const T = {
     lower: "नई रीडिंग पुरानी ({o}) के बराबर या ज़्यादा होनी चाहिए। कृपया जाँचें।",
     high: "बहुत ज़्यादा: इस महीने {u} यूनिट। कृपया रीडिंग जाँचें।",
     duesNoReading: "नई रीडिंग भरने पर {d} बकाया जुड़ जाएगा।",
+    recvBtn: "{a} प्राप्त हुए — दर्ज करें", recvDone: "✓ {a} प्राप्त · {d}",
+    lockedNote: "PDF {d} को बनी। रीडिंग अब बंद हैं। फ्लैट भुगतान करे तो उसका हरा बटन दबाएँ।",
+    unlock: "रीडिंग बदलें", paidCount: "ब्लॉक {b} प्राप्त {n}/{t}", paidAmt: "{a} में से {p}",
+    pdfToCollect: "ब्लॉक {b} की सभी रीडिंग भर गईं। भुगतान दर्ज करने के लिए नीचे से PDF बनाएँ।",
+    nextWait: "सभी ब्लॉक के हर फ्लैट की नई रीडिंग भरने के बाद {m} शुरू कर सकते हैं। अभी {n} बाकी हैं।",
+    tabPaid: "भुगतान {n}/{t}",
     duesHigh: "बकाया {d} ज़्यादा लग रहा है। कृपया जाँचें।",
     spike: "{u} यूनिट पिछले महीने ({p} यूनिट) से बहुत ज़्यादा है। कृपया रीडिंग जाँचें।",
     zeroUse: "इस महीने 0 यूनिट, पर पिछले महीने {p} यूनिट थे। कृपया रीडिंग जाँचें।",
@@ -464,6 +492,17 @@ function badReason(r) {
 const isLower = r => badReason(r) !== null;
 const hasReading = r => r.new != null && !badReason(r);
 const meterUnits = r => (r.new != null && r.old != null && !badReason(r)) ? round2(r.new - r.old) : null;
+/* collection stage: a block whose PDF was made with every reading in is locked for collection */
+const blockFlats = b => rowsOf(b).filter(r => !r.main);
+const blockComplete = b => { const fl = blockFlats(b); return fl.length > 0 && fl.every(hasReading); };
+const blockLocked = b => { const mo = M(); return !!(mo && mo.pdf && mo.pdf[b]); };
+const shortDate = iso => new Date(iso).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short" });
+function markPdfDone(b) {
+  const mo = M(); if (!mo || readOnly || !blockComplete(b)) return;
+  mo.pdf = Object.assign({}, mo.pdf, { [b]: new Date().toISOString() });
+  scheduleSave(); renderAll();
+}
+
 /* compare a meter's use with the same meter last month */
 function lastMonthUnits(r) {
   const ids = monthIds(), i = ids.indexOf(curMonth);
@@ -675,7 +714,7 @@ function renderAll() {
   renderTabs(blocks);
   renderList();
 
-  $("edit-toggle").hidden = !mo || readOnly;
+  $("edit-toggle").hidden = !mo || readOnly || (!!curBlock && blockLocked(curBlock) && !editMode);
   $("edit-toggle").textContent = editMode ? t("done") : t("editList");
   $("edit-toggle").classList.toggle("on", editMode);
   $("edit-actions").hidden = !editMode || !mo;
@@ -727,7 +766,7 @@ function renderList() {
 
 function entryCard(r, parent) {
   const id = esc(r.id);
-  const ro = readOnly ? " readonly" : "";
+  const ro = (readOnly || blockLocked(r.block)) ? " readonly" : "";
   if (r.main) {
     return `<article class="card main" data-id="${id}">
       <div class="card-top"><div><div class="main-badge">${esc(t("mainMeter"))}</div><div class="main-meter-no num">${esc(mainName(r))}</div></div><div class="no-price">${esc(t("noPrice"))}</div></div>
@@ -752,6 +791,7 @@ function entryCard(r, parent) {
       <div class="f"><label class="lbl" for="dues-${id}">${esc(t("dues"))}</label><input id="dues-${id}" class="num" data-k="dues" inputmode="decimal" maxlength="8" autocomplete="off" placeholder="0" value="${esc(r.dues ? numTxt(r.dues) : "")}"${ro}></div>
     </div>
     <div class="calc num" data-f="calc"></div>
+    <div class="recv" data-f="recv"></div>
     <div class="hint" data-f="hint"></div>
   </article>`;
 }
@@ -791,7 +831,7 @@ function groupInfo(main) {
   const common = round2(mm - sum);
   const k = Math.max(0, Math.ceil(common / flats.length));
   let html = `<span class="num">${esc(t("mainUsed"))} <b>${mm}</b> − ${esc(t("flatsUsed"))} <b>${sum}</b> = ${esc(t("common"))} <b>${common}</b></span>`;
-  if (k > 0 && !readOnly) {
+  if (k > 0 && !readOnly && !blockLocked(main.block)) {
     html += flats.every(f => (f.extra || 0) === k)
       ? `<span class="done">✓ ${esc(t("splitDone", { k, uw: t(k === 1 ? "unitOne" : "unitMany") }))}</span>`
       : `<button class="split" type="button" data-act="split">${esc(t("split", { k, n: flats.length, uw: t(k === 1 ? "unitOne" : "unitMany") }))}</button>`;
@@ -837,6 +877,13 @@ function refreshDerived() {
         if (r.dues > DUES_HIGH) { ctext += " · " + t("duesHigh", { d: money(r.dues) }); cwarn = true; }
       }
       calc.textContent = ctext; calc.classList.toggle("warn", cwarn);
+      const recvEl = card.querySelector('[data-f="recv"]');
+      if (blockLocked(r.block) && a != null) {
+        recvEl.innerHTML = r.recv
+          ? `<span class="recv-done num">${esc(t("recvDone", { a: money(a), d: shortDate(r.recv) }))}</span>${readOnly ? "" : `<button class="mini" type="button" data-act="unrecv">${esc(t("reset"))}</button>`}`
+          : (readOnly ? "" : `<button class="recv-btn num" type="button" data-act="recv">${esc(t("recvBtn", { a: money(a) }))}</button>`);
+      } else recvEl.innerHTML = "";
+      card.classList.toggle("paid", blockLocked(r.block) && !!r.recv);
       card.querySelector('[data-k="dues"]').classList.toggle("bad", r.dues > DUES_HIGH);
       if (bad) { hint.className = "hint warn"; hint.textContent = badText(r); }
       else if (u != null && u > HIGH_UNITS) { hint.className = "hint warn"; hint.textContent = t("high", { u }); }
@@ -857,14 +904,44 @@ function refreshDerived() {
     const flats = mo.rows.filter(r => r.block === b && !r.main);
     const n = flats.filter(hasReading).length;
     const el = document.querySelector(`[data-count="${CSS.escape(b)}"]`);
-    if (el) { el.textContent = n + "/" + flats.length; el.parentElement.classList.toggle("done", flats.length > 0 && n === flats.length); }
+    if (el) {
+      if (blockLocked(b)) { const p = flats.filter(r => r.recv).length; el.textContent = t("tabPaid", { n: p, t: flats.length }); el.parentElement.classList.toggle("done", p === flats.length); }
+      else { el.textContent = n + "/" + flats.length; el.parentElement.classList.toggle("done", flats.length > 0 && n === flats.length); }
+    }
   });
   const flats = rowsOf(curBlock).filter(r => !r.main);
   const n = flats.filter(hasReading).length;
   $("progress").textContent = t("entered", { n, t: flats.length });
   const total = round2(flats.reduce((s, r) => s + (amountOf(r, rate) || 0), 0));
-  $("bar-label").textContent = curBlock ? t("blockTotal", { b: curBlock }) + " · " + n + "/" + flats.length : "";
-  $("bar-amount").textContent = money(total);
+  const locked = curBlock && blockLocked(curBlock);
+  if (locked) {
+    const paid = flats.filter(r => r.recv), paidSum = round2(paid.reduce((s2, r) => s2 + (amountOf(r, rate) || 0), 0));
+    $("bar-label").textContent = t("paidCount", { b: curBlock, n: paid.length, t: flats.length });
+    $("bar-amount").textContent = t("paidAmt", { p: money(paidSum), a: money(total) });
+  } else {
+    $("bar-label").textContent = curBlock ? t("blockTotal", { b: curBlock }) + " · " + n + "/" + flats.length : "";
+    $("bar-amount").textContent = money(total);
+  }
+  /* stage note: what to do next for this block */
+  const stage = $("stage-note");
+  if (curBlock && !editMode && locked) {
+    stage.hidden = false; stage.classList.add("locked");
+    $("stage-text").textContent = t("lockedNote", { d: shortDate(mo.pdf[curBlock]) });
+    $("unlock-btn").hidden = readOnly; $("unlock-btn").textContent = t("unlock");
+  } else if (curBlock && !editMode && blockComplete(curBlock)) {
+    stage.hidden = false; stage.classList.remove("locked");
+    $("stage-text").textContent = t("pdfToCollect", { b: curBlock });
+    $("unlock-btn").hidden = true;
+  } else stage.hidden = true;
+  /* next month only once every flat in every block has a reading */
+  const ids2 = monthIds();
+  if (curMonth === ids2[ids2.length - 1]) {
+    const left = mo.rows.filter(r => !r.main && !hasReading(r)).length;
+    $("next-wait").hidden = left === 0;
+    $("next-wait").textContent = t("nextWait", { m: monthLabel(nextId(curMonth)), n: left });
+    $("start-next").hidden = left > 0 || !$("next-confirm").hidden;
+    if (left > 0) $("next-confirm").hidden = true;
+  }
 }
 
 /* ---------- events ---------- */
@@ -886,6 +963,11 @@ $("tabs").addEventListener("click", e => {
   curBlock = b.dataset.block; renderAll(); window.scrollTo({ top: 0 });
 });
 
+$("unlock-btn").onclick = () => {
+  const mo = M(); if (!mo || !mo.pdf || readOnly) return;
+  const p = Object.assign({}, mo.pdf); delete p[curBlock]; mo.pdf = p;
+  scheduleSave(); renderAll();
+};
 $("edit-toggle").onclick = () => { editMode = !editMode; closeConfirm(); renderAll(); };
 
 $("list").addEventListener("input", e => {
@@ -975,6 +1057,10 @@ $("list").addEventListener("click", e => {
     const k = Math.max(0, Math.ceil((meterUnits(main) - sum) / flats.length));
     flats.forEach(f => f.extra = k);
     refreshDerived(); scheduleSave();
+  } else if (act === "recv" && r) {
+    r.recv = new Date().toISOString(); refreshDerived(); scheduleSave();
+  } else if (act === "unrecv" && r) {
+    r.recv = null; refreshDerived(); scheduleSave();
   } else if (act === "reset" && r) {
     r.extra = 0; refreshDerived(); scheduleSave();
   } else if (act === "del" && r) {
@@ -993,7 +1079,7 @@ function addRow(main) {
 $("add-flat").onclick = () => addRow(false);
 $("add-main").onclick = () => addRow(true);
 
-function closeConfirm() { $("next-confirm").hidden = true; $("start-next").hidden = false; }
+function closeConfirm() { $("next-confirm").hidden = true; $("start-next").hidden = false; if (M() && loaded) refreshDerived(); }
 $("start-next").onclick = () => {
   const mo = M(); if (!mo) return;
   const missing = mo.rows.filter(r => !r.main && !hasReading(r)).length;
@@ -1008,7 +1094,7 @@ $("start-next").onclick = () => {
 $("next-no").onclick = closeConfirm;
 $("next-yes").onclick = () => {
   const mo = M(); if (!mo) return;
-  const rows = mo.rows.map(r => ({ ...r, old: hasReading(r) ? r.new : r.old, new: null, extra: 0, dues: 0 }));
+  const rows = mo.rows.map(r => ({ ...r, old: hasReading(r) ? r.new : r.old, new: null, extra: 0, dues: 0, recv: null }));
   createMonth(nextId(curMonth), rows, mo.rate, mo.wa || "");
 };
 function createMonth(id, rows, rate = 0, wa = "") {
@@ -1043,7 +1129,7 @@ $("wa-num").addEventListener("input", e => {
 });
 $("dl-btn").onclick = () => {
   const p = buildPdf(curBlock); if (!p) return;
-  try { p.doc.save(p.filename); showNotice(""); setStatusMsg(t("pdfSaved")); closePdfSheet(); } catch (e) { showNotice(t("pdfFail")); }
+  try { p.doc.save(p.filename); showNotice(""); setStatusMsg(t("pdfSaved")); closePdfSheet(); markPdfDone(curBlock); } catch (e) { showNotice(t("pdfFail")); }
 };
 $("wa-btn").onclick = async () => {
   const p = buildPdf(curBlock); if (!p) return;
@@ -1051,12 +1137,12 @@ $("wa-btn").onclick = async () => {
   const text = t("waText", { b: curBlock, m: monthLabel(curMonth, "en", { month: "long", year: "numeric" }), a: money(p.total) });
   const file = new File([p.doc.output("blob")], p.filename, { type: "application/pdf" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: p.filename, text }); closePdfSheet(); }
+    try { await navigator.share({ files: [file], title: p.filename, text }); closePdfSheet(); markPdfDone(curBlock); }
     catch (e) { if (e && e.name !== "AbortError") showNotice(t("pdfFail")); }
     return;
   }
   /* no file sharing (e.g. computer): save the PDF and open the WhatsApp chat to attach it */
-  try { p.doc.save(p.filename); } catch (e) {}
+  try { p.doc.save(p.filename); markPdfDone(curBlock); } catch (e) {}
   const url = (num ? "https://wa.me/" + num : "https://wa.me/") + "?text=" + encodeURIComponent(text + " " + t("waAttach"));
   window.open(url, "_blank", "noopener");
   closePdfSheet();
@@ -1084,7 +1170,7 @@ function buildPdf(block) {
     const a = amountOf(r, rate); if (a != null) total += a;
     const linkedNames = r.main ? rowsOf(block).filter(f => !f.main && f.link === r.id).map(f => f.flat).join(", ") : "";
     return [r.main ? "MAIN METER" + (linkedNames ? "\n(" + linkedNames + ")" : "") : (r.flat || ""), r.meter || "", numTxt(r.old), hasReading(r) ? numTxt(r.new) : "", unitTxt,
-      r.main ? "" : (r.dues ? rs(r.dues) : "-"), r.main ? "" : rs(a), ""];
+      r.main ? "" : (r.dues ? rs(r.dues) : "-"), r.main ? "" : rs(a), (!r.main && r.recv && a != null) ? rs(a) : ""];
   });
   body.push([{ content: "TOTAL", colSpan: 6, styles: { halign: "right", fontStyle: "bold" } }, { content: rs(round2(total)), styles: { fontStyle: "bold" } }, ""]);
   doc.autoTable({
