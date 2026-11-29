@@ -42,7 +42,7 @@
   --accent: #4fb6d4; --accent-ink: #06202a; --accent-soft: #173944; --main-bg: #1a2e34;
   --warn: #f3a85e; --warn-bg: #3a2713; --ok: #62cf90; --ok-bg: #143323; color-scheme: dark;
 }
-:root { padding-top: env(safe-area-inset-top, 0px); }
+:root { padding-top: env(safe-area-inset-top, 0px); scroll-padding-top: 16px; scroll-padding-bottom: 170px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
@@ -81,12 +81,14 @@ button { cursor: pointer; }
 .rate-field input { width: 6.5ch; border: 0; background: transparent; font-size: 1.4rem; font-weight: 700; padding: 6px 10px 6px 4px; min-height: 48px; }
 .rate-field input:focus { outline: none; }
 .rate-field:focus-within { border-color: var(--accent); }
+.rate-field.locked { border-color: transparent; background: transparent; }
+.rate-field input:disabled { color: var(--ink); -webkit-text-fill-color: var(--ink); opacity: 1; }
 .rate .per { color: var(--muted); }
 
 .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
 .tab { border: 2px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 6px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
 .tab b { font-size: 1.3rem; line-height: 1.1; }
-.tab small { font-size: 0.85rem; color: var(--muted); }
+.tab small { font-size: 1rem; color: var(--muted); }
 .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .tab[aria-selected="true"] small { color: var(--accent-ink); opacity: 0.85; }
 .tab.done small::before { content: "✓ "; }
@@ -103,13 +105,13 @@ button { cursor: pointer; }
 .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .flat { font-size: 1.45rem; font-weight: 800; line-height: 1.1; }
 .card.main .flat { font-size: 1.15rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.meter { font-size: 0.9rem; color: var(--muted); }
+.meter { font-size: 1rem; color: var(--muted); }
 .amt { font-size: 1.45rem; font-weight: 800; text-align: right; line-height: 1.1; }
 .amt.empty { color: var(--muted); font-weight: 600; font-size: 1.1rem; }
 .fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: end; }
 .fields.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.f .lbl { font-size: 0.82rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.f .lbl { font-size: 1rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; }
 .f .val { font-size: 1.35rem; font-weight: 600; min-height: 50px; display: flex; align-items: center; }
 .f input { width: 100%; min-width: 0; min-height: 50px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 1.35rem; font-weight: 700; padding: 4px 8px; }
 .f input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
@@ -117,8 +119,10 @@ button { cursor: pointer; }
 .f input.new-in:focus { background: var(--surface); }
 .f input.edited { border-style: dashed; }
 .f input.bad { border-color: var(--warn); }
-.hint { font-size: 0.95rem; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hint { font-size: 1rem; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .hint:empty { display: none; }
+.calc { font-size: 1rem; color: var(--ink); font-weight: 600; background: var(--accent-soft); border-radius: 8px; padding: 4px 10px; align-self: flex-start; }
+.calc:empty { display: none; }
 .hint.warn { color: var(--warn); font-weight: 600; }
 .mini { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 2px 10px; font-size: 0.9rem; color: var(--accent); min-height: 34px; }
 .group-info { font-size: 0.95rem; display: flex; flex-direction: column; gap: 8px; }
@@ -139,7 +143,7 @@ button { cursor: pointer; }
 .main-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
 .main-badge::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
 .main-meter-no { font-size: 1.45rem; font-weight: 800; line-height: 1.1; }
-.no-price { font-size: 0.85rem; color: var(--muted); text-align: right; }
+.no-price { font-size: 0.95rem; color: var(--muted); text-align: right; }
 .expand { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-top: 1px solid var(--line); background: var(--accent-soft); padding: 12px 14px; min-height: 56px; text-align: left; font-size: 1rem; font-weight: 600; color: var(--ink); }
 .expand .names { flex: 1; min-width: 0; }
 .expand .names small { display: block; font-weight: 500; color: var(--muted); font-size: 0.9rem; }
@@ -149,10 +153,10 @@ button { cursor: pointer; }
 .group-flats { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 12px 22px; position: relative; }
 .group-flats::before { content: ""; position: absolute; left: 10px; top: 0; bottom: 18px; width: 3px; border-radius: 2px; background: var(--accent); opacity: 0.55; }
 .group-flats .card { border-color: var(--line); }
-.linked-tag { font-size: 0.85rem; color: var(--accent); font-weight: 600; }
+.linked-tag { font-size: 1rem; color: var(--accent); font-weight: 600; }
 .edit-grid .f.full { grid-column: 1 / -1; }
 .f select { width: 100%; min-height: 48px; border: 2px solid var(--accent); border-radius: 10px; background: var(--surface); font-size: 1.05rem; font-weight: 600; padding: 4px 8px; font-family: inherit; color: var(--ink); }
-.muted-line { font-size: 0.95rem; color: var(--muted); margin: 0; }
+.muted-line { font-size: 1rem; color: var(--muted); margin: 0; }
 .backup { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .backup > strong { font-size: 1.1rem; }
 .file-btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; flex: 1 1 140px; }
@@ -231,7 +235,7 @@ button { cursor: pointer; }
 
   <section class="panel rate">
     <label for="rate-input" id="t-rate"></label>
-    <div class="rate-field"><span>₹</span><input id="rate-input" class="num" inputmode="decimal" autocomplete="off"></div>
+    <div class="rate-field" id="rate-wrap"><span>₹</span><input id="rate-input" class="num" inputmode="decimal" autocomplete="off"></div>
     <span class="per" id="t-perunit"></span>
   </section>
 
@@ -346,11 +350,13 @@ const T = {
     pdfSaved: "PDF saved.", pdfNo: "PDF maker did not load. Check internet and reload the page.", pdfFail: "PDF was not saved.",
     startNext: "Start {m} readings", nextHelp: "This month's new readings will become the old readings for {m}. This month stays saved.",
     missing: "{n} flats still have no new reading this month.", yesStart: "Yes, start {m}", cancel: "Cancel",
-    editList: "Edit flats", done: "Done", addFlat: "+ Add flat", addMain: "+ Add main meter", remove: "Remove", tapAgain: "Tap again to remove",
+    editList: "Edit flats / rate", done: "Done", addFlat: "+ Add flat", addMain: "+ Add main meter", remove: "Remove", tapAgain: "Tap again to remove",
     flatNo: "Flat no.", meterNo: "Meter no.", oldReading: "Old reading", group: "Main meter group",
     common: "Common use", flatsUsed: "Flats used", mainUsed: "Main meter used",
-    split: "Add +{k} units to each of {n} flats", splitDone: "+{k} units added to each flat", needAll: "Enter all readings in this group to work out common use.",
-    lower: "New reading must be the same or more than old ({o}). Please check.", meterHint: "Meter {m} + {e} added", reset: "Undo",
+    split: "Add +{k} {uw} to each of {n} flats", splitDone: "+{k} {uw} added to each flat", unitOne: "unit", unitMany: "units",
+    calc: "{u} units × {r} + {d} dues = {a}", needAll: "Enter all readings in this group to work out common use.",
+    lower: "New reading must be the same or more than old ({o}). Please check.",
+    high: "Very high: {u} units this month. Please check the reading.", meterHint: "Meter {m} + {e} added", reset: "Undo",
     saving: "Saving…", saved: "Saved", saveErr: "Not saved. Phone storage may be full.",
     loading: "Loading readings…", slow: "Readings are taking long to load. Check the internet connection.",
     noDb: "Readings can't be saved in this view. Open this page in Claude while signed in.",
@@ -379,11 +385,13 @@ const T = {
     pdfSaved: "PDF सेव हो गई।", pdfNo: "PDF नहीं बन पाई। इंटरनेट देखें और पेज दोबारा खोलें।", pdfFail: "PDF सेव नहीं हुई।",
     startNext: "{m} की रीडिंग शुरू करें", nextHelp: "इस महीने की नई रीडिंग {m} की पुरानी रीडिंग बन जाएगी। यह महीना सेव रहेगा।",
     missing: "{n} फ्लैट की नई रीडिंग अभी बाकी है।", yesStart: "हाँ, {m} शुरू करें", cancel: "रद्द करें",
-    editList: "फ्लैट बदलें", done: "हो गया", addFlat: "+ फ्लैट जोड़ें", addMain: "+ मुख्य मीटर जोड़ें", remove: "हटाएँ", tapAgain: "हटाने के लिए फिर दबाएँ",
+    editList: "फ्लैट / दर बदलें", done: "हो गया", addFlat: "+ फ्लैट जोड़ें", addMain: "+ मुख्य मीटर जोड़ें", remove: "हटाएँ", tapAgain: "हटाने के लिए फिर दबाएँ",
     flatNo: "फ्लैट नं.", meterNo: "मीटर नं.", oldReading: "पुरानी रीडिंग", group: "मुख्य मीटर समूह",
     common: "साझा खपत", flatsUsed: "फ्लैट खपत", mainUsed: "मुख्य मीटर खपत",
-    split: "हर फ्लैट में +{k} यूनिट जोड़ें ({n} फ्लैट)", splitDone: "हर फ्लैट में +{k} यूनिट जोड़े गए", needAll: "साझा खपत के लिए इस समूह की सभी रीडिंग भरें।",
-    lower: "नई रीडिंग पुरानी ({o}) के बराबर या ज़्यादा होनी चाहिए। कृपया जाँचें।", meterHint: "मीटर {m} + {e} जोड़े", reset: "हटाएँ",
+    split: "हर फ्लैट में +{k} {uw} जोड़ें ({n} फ्लैट)", splitDone: "हर फ्लैट में +{k} {uw} जोड़े गए", unitOne: "यूनिट", unitMany: "यूनिट",
+    calc: "{u} यूनिट × {r} + {d} बकाया = {a}", needAll: "साझा खपत के लिए इस समूह की सभी रीडिंग भरें।",
+    lower: "नई रीडिंग पुरानी ({o}) के बराबर या ज़्यादा होनी चाहिए। कृपया जाँचें।",
+    high: "बहुत ज़्यादा: इस महीने {u} यूनिट। कृपया रीडिंग जाँचें।", meterHint: "मीटर {m} + {e} जोड़े", reset: "हटाएँ",
     saving: "सेव हो रहा है…", saved: "सेव हो गया", saveErr: "सेव नहीं हुआ। फोन की मेमोरी भरी हो सकती है।",
     loading: "रीडिंग लोड हो रही है…", slow: "रीडिंग लोड होने में देर हो रही है। इंटरनेट देखें।",
     noDb: "इस व्यू में रीडिंग सेव नहीं हो सकती। Claude में साइन इन करके यह पेज खोलें।",
@@ -420,6 +428,7 @@ let pending = new Set(), saveTimer = null, dirty = false, inflight = false;
 const parseNum = s => { s = String(s ?? "").replace(/,/g, "").trim(); if (s === "") return null; const n = Number(s); return Number.isFinite(n) ? n : null; };
 const round2 = n => Math.round(n * 100) / 100;
 /* a new reading only counts when it is the same or higher than the old reading */
+const HIGH_UNITS = 100; /* more than this in a month is almost always a typing slip */
 const isLower = r => r.new != null && r.old != null && r.new < r.old;
 const hasReading = r => r.new != null && !isLower(r);
 const meterUnits = r => (r.new != null && r.old != null && !isLower(r)) ? round2(r.new - r.old) : null;
@@ -471,14 +480,17 @@ function displayItems(block) {
   });
   return out;
 }
-let openMains = new Set();
-try { openMains = new Set(JSON.parse(localStorage.getItem("wb-open") || "[]")); } catch (e) {}
-function saveOpen() { try { localStorage.setItem("wb-open", JSON.stringify([...openMains])); } catch (e) {} }
+/* main meter groups start open; remember only the ones a person folds away */
+let closedMains = new Set();
+try { closedMains = new Set(JSON.parse(localStorage.getItem("wb-closed") || "[]")); } catch (e) {}
+function saveOpen() { try { localStorage.setItem("wb-closed", JSON.stringify([...closedMains])); } catch (e) {} }
 
 function newRowId() { return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
 /* ---------- saving ---------- */
+let lastStatus = "";
 function setStatus(kind) {
+  lastStatus = kind;
   const el = $("save-status");
   el.className = "status" + (kind === "error" || kind === "offline" ? " err" : kind === "online" ? " ok" : "");
   const m = { saving: "saving", saved: "savedPhone", error: "saveErr", online: "savedOnline", uploading: "uploading", offline: "offlineSaved" };
@@ -605,7 +617,8 @@ function renderAll() {
   $("prev-month").disabled = idx <= 0;
   $("next-month").disabled = idx < 0 || idx >= ids.length - 1;
   const ri = $("rate-input");
-  ri.disabled = !mo || readOnly;
+  ri.disabled = !mo || readOnly || !editMode;
+  $("rate-wrap").classList.toggle("locked", ri.disabled);
   if (document.activeElement !== ri) ri.value = mo ? numTxt(mo.rate) : "";
 
   const blocks = blocksOf(mo);
@@ -648,7 +661,7 @@ function renderList() {
   }
   list.innerHTML = displayItems(curBlock).map(it => {
     if (it.flat) return editMode ? editCard(it.flat) : entryCard(it.flat);
-    const open = editMode || openMains.has(it.main.id);
+    const open = editMode || !closedMains.has(it.main.id);
     const mid = esc(it.main.id);
     const names = it.flats.map(f => esc(f.flat || "—")).join(" · ");
     return `<section class="group" data-main="${mid}">
@@ -689,6 +702,7 @@ function entryCard(r, parent) {
       <div class="f"><label class="lbl" for="units-${id}">${esc(t("units"))}</label><input id="units-${id}" class="num" data-k="units" inputmode="numeric" autocomplete="off"${ro}></div>
       <div class="f"><label class="lbl" for="dues-${id}">${esc(t("dues"))}</label><input id="dues-${id}" class="num" data-k="dues" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(r.dues ? numTxt(r.dues) : "")}"${ro}></div>
     </div>
+    <div class="calc num" data-f="calc"></div>
     <div class="hint" data-f="hint"></div>
   </article>`;
 }
@@ -730,8 +744,8 @@ function groupInfo(main) {
   let html = `<span class="num">${esc(t("mainUsed"))} <b>${mm}</b> − ${esc(t("flatsUsed"))} <b>${sum}</b> = ${esc(t("common"))} <b>${common}</b></span>`;
   if (k > 0 && !readOnly) {
     html += flats.every(f => (f.extra || 0) === k)
-      ? `<span class="done">✓ ${esc(t("splitDone", { k }))}</span>`
-      : `<button class="split" type="button" data-act="split">${esc(t("split", { k, n: flats.length }))}</button>`;
+      ? `<span class="done">✓ ${esc(t("splitDone", { k, uw: t(k === 1 ? "unitOne" : "unitMany") }))}</span>`
+      : `<button class="split" type="button" data-act="split">${esc(t("split", { k, n: flats.length, uw: t(k === 1 ? "unitOne" : "unitMany") }))}</button>`;
   }
   return html;
 }
@@ -764,7 +778,10 @@ function refreshDerived() {
       const amt = card.querySelector('[data-f="amt"]');
       amt.textContent = a == null ? "—" : money(a);
       amt.classList.toggle("empty", a == null);
+      const calc = card.querySelector('[data-f="calc"]');
+      calc.textContent = (a != null && r.dues) ? t("calc", { u, r: money(rate), d: money(r.dues), a: money(a) }) : "";
       if (bad) { hint.className = "hint warn"; hint.textContent = t("lower", { o: r.old }); }
+      else if (u != null && u > HIGH_UNITS) { hint.className = "hint warn"; hint.textContent = t("high", { u }); }
       else if (r.extra && mu != null) {
         hint.className = "hint";
         hint.innerHTML = `<span class="num">${esc(t("meterHint", { m: mu, e: r.extra }))}</span>${readOnly ? "" : `<button class="mini" type="button" data-act="reset">${esc(t("reset"))}</button>`}`;
@@ -794,7 +811,7 @@ function refreshDerived() {
 /* ---------- events ---------- */
 $("lang-en").onclick = () => setLang("en");
 $("lang-hi").onclick = () => setLang("hi");
-function setLang(l) { lang = l; try { localStorage.setItem("wb-lang", l); } catch (e) {} renderAll(); }
+function setLang(l) { lang = l; try { localStorage.setItem("wb-lang", l); } catch (e) {} renderAll(); setStatus(lastStatus); }
 
 $("prev-month").onclick = () => { const ids = monthIds(); const i = ids.indexOf(curMonth); if (i > 0) { curMonth = ids[i - 1]; editMode = false; closeConfirm(); renderAll(); } };
 $("next-month").onclick = () => { const ids = monthIds(); const i = ids.indexOf(curMonth); if (i >= 0 && i < ids.length - 1) { curMonth = ids[i + 1]; editMode = false; closeConfirm(); renderAll(); } };
@@ -830,10 +847,31 @@ $("list").addEventListener("input", e => {
   scheduleSave();
 });
 
+/* a box being typed in must not hide behind the bottom bar */
+$("list").addEventListener("focusin", e => {
+  if (e.target.tagName !== "INPUT") return;
+  /* tapping a box that already has a number selects it, so typing replaces it */
+  const el = e.target;
+  if (el.value) setTimeout(() => { try { el.setSelectionRange(0, el.value.length); } catch (err) { el.select(); } }, 0);
+  setTimeout(() => {
+    const r = e.target.getBoundingClientRect(), barTop = document.querySelector(".bar").getBoundingClientRect().top;
+    if (r.bottom > barTop - 12 || r.top < 12) e.target.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, 250);
+});
+/* a tap can drop the selection when the finger lifts; select again right after focus */
+let justFocused = null;
+$("list").addEventListener("focusin", e => { if (e.target.tagName === "INPUT") { justFocused = e.target; setTimeout(() => { if (justFocused === e.target) justFocused = null; }, 600); } });
+$("list").addEventListener("pointerup", e => {
+  const el = e.target;
+  if (el === justFocused && el.value) { e.preventDefault(); justFocused = null; try { el.setSelectionRange(0, el.value.length); } catch (err) { el.select(); } }
+});
 $("list").addEventListener("keydown", e => {
   if (e.key !== "Enter" || e.target.dataset.k !== "new") return;
   e.preventDefault();
-  const all = [...document.querySelectorAll('#list [data-k="new"]')].filter(i => i.offsetParent !== null);
+  /* paper order: each group's flats first, then its main meter */
+  const order = [];
+  displayItems(curBlock).forEach(it => { if (it.flat) order.push(it.flat.id); else { it.flats.forEach(f => order.push(f.id)); order.push(it.main.id); } });
+  const all = order.map(id => document.getElementById("new-" + id)).filter(i => i && i.offsetParent !== null);
   const nx = all[all.indexOf(e.target) + 1];
   if (nx) { nx.focus(); nx.scrollIntoView({ block: "center" }); } else e.target.blur();
 });
@@ -844,7 +882,7 @@ $("list").addEventListener("click", e => {
   if (act === "toggle") {
     const g = btn.closest(".group"); const id = g.dataset.main; const box = g.querySelector(".group-flats");
     const open = box.hidden; box.hidden = !open; btn.setAttribute("aria-expanded", open);
-    open ? openMains.add(id) : openMains.delete(id); saveOpen();
+    open ? closedMains.delete(id) : closedMains.add(id); saveOpen();
     if (open) { const first = box.querySelector('[data-k="new"]'); if (first && first.value === "" && !readOnly) first.focus({ preventScroll: true }); }
     return;
   }
@@ -884,8 +922,11 @@ $("start-next").onclick = () => {
   const missing = mo.rows.filter(r => !r.main && !hasReading(r)).length;
   $("next-missing").hidden = !missing;
   $("next-missing").textContent = missing ? t("missing", { n: missing }) : "";
+  /* with readings missing, the safe choice (Cancel) is the big button */
+  $("next-yes").className = missing ? "ghost-btn" : "big-btn";
+  $("next-no").className = missing ? "big-btn" : "ghost-btn";
   $("next-confirm").hidden = false; $("start-next").hidden = true;
-  $("next-yes").focus();
+  (missing ? $("next-no") : $("next-yes")).focus();
 };
 $("next-no").onclick = closeConfirm;
 $("next-yes").onclick = () => {
@@ -1066,12 +1107,16 @@ $("lock-form").addEventListener("submit", async e => {
   const btn = $("lock-btn"); btn.disabled = true;
   try {
     if (lockMode === "create") {
-      const made = await rpc("wb_first_passcode", { p_new: v });
+      const made = await rpc("wb_first_passcode", { p_new: v.toLowerCase() });
       if (made !== true) { lockMode = "enter"; renderLock(); return; }
     }
-    const ok = await rpc("wb_check", { p_code: v });
-    if (ok === true) {
-      code = v; try { localStorage.setItem("wb-code", v); } catch (err) {}
+    /* capitals don't matter: try the usual ways a phone may have typed it */
+    const low = v.toLowerCase();
+    const tries = [...new Set([low, v, low.charAt(0).toUpperCase() + low.slice(1), v.toUpperCase()])];
+    const results = await Promise.all(tries.map(c => rpc("wb_check", { p_code: c }).then(r => r === true ? c : null)));
+    const match = results.find(Boolean);
+    if (match) {
+      code = match; try { localStorage.setItem("wb-code", match); } catch (err) {}
       $("lock").hidden = true; pullRemote();
     } else renderLock("lockWrong");
   } catch (err) { renderLock("lockNet"); }
