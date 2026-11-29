@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a6683">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Water Bills">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a6683'/%3E%3Cpath d='M32 10S16 30 16 40a16 16 0 0 0 32 0C48 30 32 10 32 10Z' fill='%23fff'/%3E%3C/svg%3E">
+<title>Society Water Bills</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: one column of big reading cards per block, month + rate on top, block total and PDF in a fixed bottom bar */
+:root {
+  --bg: #edf3f4;
+  --surface: #ffffff;
+  --ink: #0f262d;
+  --muted: #4f6a72;
+  --line: #c9d9dd;
+  --accent: #0a6683;
+  --accent-ink: #ffffff;
+  --accent-soft: #d8ecf2;
+  --main-bg: #e1eaed;
+  --warn: #9a4a07;
+  --warn-bg: #fff0dc;
+  --ok: #1c7444;
+  --ok-bg: #e1f4e8;
+  --font: "Mukta", "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c181c; --surface: #14252a; --ink: #e5eff1; --muted: #93abb2; --line: #2a4148;
+    --accent: #4fb6d4; --accent-ink: #06202a; --accent-soft: #173944; --main-bg: #1a2e34;
+    --warn: #f3a85e; --warn-bg: #3a2713; --ok: #62cf90; --ok-bg: #143323; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c181c; --surface: #14252a; --ink: #e5eff1; --muted: #93abb2; --line: #2a4148;
+  --accent: #4fb6d4; --accent-ink: #06202a; --accent-soft: #173944; --main-bg: #1a2e34;
+  --warn: #f3a85e; --warn-bg: #3a2713; --ok: #62cf90; --ok-bg: #143323; color-scheme: dark;
+}
+:root { padding-top: env(safe-area-inset-top, 0px); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 18px; line-height: 1.4;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px calc(140px + env(safe-area-inset-bottom, 0px));
+}
+.app { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+button, input { font-family: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.top h1 { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.drop { width: 22px; height: 28px; flex: none; }
+.lang { display: flex; border: 2px solid var(--accent); border-radius: 999px; overflow: hidden; }
+.lang button { border: 0; background: transparent; padding: 6px 14px; font-size: 1rem; font-weight: 600; color: var(--accent); min-height: 40px; }
+.lang button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+
+.notice { padding: 12px 14px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.monthbar { display: flex; align-items: center; gap: 10px; }
+.icon-btn { width: 52px; height: 52px; flex: none; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); font-size: 1.8rem; line-height: 1; font-weight: 700; color: var(--accent); }
+.icon-btn:disabled { opacity: 0.3; cursor: default; }
+.month-name { flex: 1; text-align: center; }
+.month-name strong { display: block; font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
+.month-name span { font-size: 0.9rem; color: var(--muted); }
+
+.rate { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rate label { font-weight: 600; font-size: 1.05rem; flex: 1 1 auto; }
+.rate-field { display: flex; align-items: center; border: 2px solid var(--line); border-radius: 10px; background: var(--surface); padding-left: 10px; }
+.rate-field span { font-size: 1.3rem; font-weight: 700; color: var(--muted); }
+.rate-field input { width: 6.5ch; border: 0; background: transparent; font-size: 1.4rem; font-weight: 700; padding: 6px 10px 6px 4px; min-height: 48px; }
+.rate-field input:focus { outline: none; }
+.rate-field:focus-within { border-color: var(--accent); }
+.rate .per { color: var(--muted); }
+
+.tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+.tab { border: 2px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 6px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
+.tab b { font-size: 1.3rem; line-height: 1.1; }
+.tab small { font-size: 0.85rem; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tab[aria-selected="true"] small { color: var(--accent-ink); opacity: 0.85; }
+.tab.done small::before { content: "✓ "; }
+
+.list-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.list-head .progress { color: var(--muted); font-size: 1rem; }
+.link-btn { border: 2px solid var(--line); background: var(--surface); border-radius: 10px; padding: 6px 14px; font-size: 1rem; font-weight: 600; min-height: 44px; color: var(--accent); }
+.link-btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+.list { display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.card.filled { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.card.main { background: var(--main-bg); border-style: dashed; }
+.card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.flat { font-size: 1.45rem; font-weight: 800; line-height: 1.1; }
+.card.main .flat { font-size: 1.15rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.meter { font-size: 0.9rem; color: var(--muted); }
+.amt { font-size: 1.45rem; font-weight: 800; text-align: right; line-height: 1.1; }
+.amt.empty { color: var(--muted); font-weight: 600; font-size: 1.1rem; }
+.fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.fields.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.f .lbl { font-size: 0.82rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.f .val { font-size: 1.35rem; font-weight: 600; min-height: 50px; display: flex; align-items: center; }
+.f input { width: 100%; min-width: 0; min-height: 50px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 1.35rem; font-weight: 700; padding: 4px 8px; }
+.f input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+.f input.new-in { border-color: var(--accent); background: var(--accent-soft); }
+.f input.new-in:focus { background: var(--surface); }
+.f input.edited { border-style: dashed; }
+.f input.bad { border-color: var(--warn); }
+.hint { font-size: 0.95rem; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hint:empty { display: none; }
+.hint.warn { color: var(--warn); font-weight: 600; }
+.mini { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 2px 10px; font-size: 0.9rem; color: var(--accent); min-height: 34px; }
+.group-info { font-size: 0.95rem; display: flex; flex-direction: column; gap: 8px; }
+.group-info:empty { display: none; }
+.group-info .split { align-self: flex-start; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-weight: 700; padding: 8px 14px; min-height: 46px; font-size: 1rem; }
+.group-info .done { color: var(--ok); font-weight: 600; }
+
+.edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.edit-grid .f input { font-size: 1.1rem; font-weight: 600; min-height: 46px; }
+.danger { align-self: flex-start; border: 2px solid var(--warn); color: var(--warn); background: transparent; border-radius: 10px; padding: 4px 14px; font-weight: 600; min-height: 44px; font-size: 1rem; }
+.danger.armed { background: var(--warn); color: var(--surface); }
+.edit-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.edit-actions button { flex: 1 1 160px; }
+
+/* main meter group: parent card + indented linked flats */
+.group { display: flex; flex-direction: column; gap: 0; border: 2px solid var(--accent); border-radius: 16px; background: var(--main-bg); overflow: hidden; }
+.group > .card.main { border: 0; border-radius: 0; background: transparent; }
+.main-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.main-badge::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.main-meter-no { font-size: 1.45rem; font-weight: 800; line-height: 1.1; }
+.no-price { font-size: 0.85rem; color: var(--muted); text-align: right; }
+.expand { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-top: 1px solid var(--line); background: var(--accent-soft); padding: 12px 14px; min-height: 56px; text-align: left; font-size: 1rem; font-weight: 600; color: var(--ink); }
+.expand .names { flex: 1; min-width: 0; }
+.expand .names small { display: block; font-weight: 500; color: var(--muted); font-size: 0.9rem; }
+.expand .gprog { font-weight: 700; color: var(--accent); }
+.expand .chev { font-size: 1.4rem; line-height: 1; color: var(--accent); transition: transform .15s; }
+.expand[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.group-flats { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 12px 22px; position: relative; }
+.group-flats::before { content: ""; position: absolute; left: 10px; top: 0; bottom: 18px; width: 3px; border-radius: 2px; background: var(--accent); opacity: 0.55; }
+.group-flats .card { border-color: var(--line); }
+.linked-tag { font-size: 0.85rem; color: var(--accent); font-weight: 600; }
+.edit-grid .f.full { grid-column: 1 / -1; }
+.f select { width: 100%; min-height: 48px; border: 2px solid var(--accent); border-radius: 10px; background: var(--surface); font-size: 1.05rem; font-weight: 600; padding: 4px 8px; font-family: inherit; color: var(--ink); }
+.muted-line { font-size: 0.95rem; color: var(--muted); margin: 0; }
+.backup { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.backup > strong { font-size: 1.1rem; }
+.file-btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; flex: 1 1 140px; }
+
+.big-btn { border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: 1.15rem; font-weight: 700; padding: 10px 18px; min-height: 56px; }
+.ghost-btn { border: 2px solid var(--accent); background: var(--surface); color: var(--accent); border-radius: 12px; font-size: 1.1rem; font-weight: 700; padding: 8px 16px; min-height: 54px; }
+.next-wrap { display: flex; flex-direction: column; gap: 10px; }
+.next-wrap p { margin: 0; color: var(--muted); }
+.confirm-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.confirm-row button { flex: 1 1 140px; }
+
+.empty-state { text-align: center; padding: 28px 14px; color: var(--muted); display: flex; flex-direction: column; gap: 12px; align-items: center; }
+
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  background: var(--surface); border-top: 1px solid var(--line);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -4px 18px rgb(0 0 0 / 0.08);
+}
+.bar-in { max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+.bar-total { flex: 1; min-width: 0; }
+.bar-total small { display: block; color: var(--muted); font-size: 0.9rem; }
+.bar-total strong { font-size: 1.45rem; font-weight: 800; }
+.bar .big-btn { flex: none; display: flex; align-items: center; gap: 8px; }
+.status { font-size: 0.85rem; color: var(--muted); }
+.status.err { color: var(--warn); font-weight: 600; }
+@media (max-width: 380px) {
+  .fields { gap: 6px; }
+  .f input { font-size: 1.2rem; padding: 4px 6px; }
+  .bar .big-btn { padding: 10px 12px; font-size: 1.05rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tab, .big-btn, .lang button { transition: background-color .15s, color .15s; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="top">
+    <h1><svg class="drop" viewBox="0 0 22 28" aria-hidden="true"><path d="M11 1C11 1 2 12 2 18a9 9 0 0 0 18 0C20 12 11 1 11 1Z" fill="var(--accent)"/><path d="M7 18a4 4 0 0 0 4 4" stroke="var(--accent-ink)" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span id="t-title"></span></h1>
+    <div class="lang" role="group" aria-label="Language">
+      <button id="lang-en" type="button">English</button>
+      <button id="lang-hi" type="button">हिंदी</button>
+    </div>
+  </header>
+
+  <div id="notice" class="notice" hidden></div>
+
+  <section class="panel monthbar">
+    <button id="prev-month" class="icon-btn" type="button">‹</button>
+    <div class="month-name"><strong id="month-name" class="num">…</strong><span id="month-sub"></span></div>
+    <button id="next-month" class="icon-btn" type="button">›</button>
+  </section>
+
+  <section class="panel rate">
+    <label for="rate-input" id="t-rate"></label>
+    <div class="rate-field"><span>₹</span><input id="rate-input" class="num" inputmode="decimal" autocomplete="off"></div>
+    <span class="per" id="t-perunit"></span>
+  </section>
+
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+
+  <div class="list-head">
+    <span class="progress" id="progress"></span>
+    <button id="edit-toggle" class="link-btn" type="button"></button>
+  </div>
+
+  <main class="list" id="list">
+    <div class="empty-state" id="loading-state"><span id="t-loading">Loading readings…</span></div>
+  </main>
+
+  <div class="edit-actions" id="edit-actions" hidden>
+    <button id="add-flat" class="ghost-btn" type="button"></button>
+    <button id="add-main" class="ghost-btn" type="button"></button>
+  </div>
+
+  <section class="panel next-wrap" id="next-section" hidden>
+    <button id="start-next" class="ghost-btn" type="button"></button>
+    <div id="next-confirm" class="next-wrap" hidden>
+      <p id="next-help"></p>
+      <p id="next-missing" class="notice" hidden></p>
+      <div class="confirm-row">
+        <button id="next-yes" class="big-btn" type="button"></button>
+        <button id="next-no" class="ghost-btn" type="button"></button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="app">
+  <section class="panel backup" id="backup-section">
+    <strong id="t-backup"></strong>
+    <p id="t-backup-help" class="muted-line"></p>
+    <p id="last-backup" class="muted-line num"></p>
+    <div class="confirm-row">
+      <button id="backup-save" class="ghost-btn" type="button"></button>
+      <label class="ghost-btn file-btn" for="backup-file"><span id="t-restore"></span></label>
+      <input type="file" id="backup-file" accept="application/json,.json" hidden>
+    </div>
+    <div id="restore-confirm" class="next-wrap" hidden>
+      <p id="restore-ask" class="notice"></p>
+      <div class="confirm-row">
+        <button id="restore-yes" class="big-btn" type="button"></button>
+        <button id="restore-no" class="ghost-btn" type="button"></button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer class="bar">
+  <div class="bar-in">
+    <div class="bar-total">
+      <small id="bar-label"></small>
+      <strong id="bar-amount" class="num">₹0</strong>
+      <div id="save-status" class="status"></div>
+    </div>
+    <button id="pdf-btn" class="big-btn" type="button"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m0 0-4.5-4.5M10 13l4.5-4.5M3 17h14" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="pdf-label"></span></button>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script>
+const T = {
+  en: {
+    title: "Water Bills", rate: "Rate per unit", perUnit: "per unit", block: "Block",
+    old: "Old", new: "New", units: "Units", dues: "Dues ₹", meter: "Meter", mainMeter: "Main meter",
+    entered: "{n} of {t} flats entered", blockTotal: "Block {b} total", pdf: "PDF",
+    pdfSaved: "PDF saved.", pdfNo: "PDF maker did not load. Check internet and reload the page.", pdfFail: "PDF was not saved.",
+    startNext: "Start {m} readings", nextHelp: "This month's new readings will become the old readings for {m}. This month stays saved.",
+    missing: "{n} flats still have no new reading this month.", yesStart: "Yes, start {m}", cancel: "Cancel",
+    editList: "Edit flats", done: "Done", addFlat: "+ Add flat", addMain: "+ Add main meter", remove: "Remove", tapAgain: "Tap again to remove",
+    flatNo: "Flat no.", meterNo: "Meter no.", oldReading: "Old reading", group: "Main meter group",
+    common: "Common use", flatsUsed: "Flats used", mainUsed: "Main meter used",
+    split: "Add +{k} units to each of {n} flats", splitDone: "+{k} units added to each flat", needAll: "Enter all readings in this group to work out common use.",
+    lower: "New reading is lower than old ({o}).", meterHint: "Meter {m} + {e} added", reset: "Undo",
+    saving: "Saving…", saved: "Saved", saveErr: "Not saved. Phone storage may be full.",
+    loading: "Loading readings…", slow: "Readings are taking long to load. Check the internet connection.",
+    noDb: "Readings can't be saved in this view. Open this page in Claude while signed in.",
+    noMonths: "No readings yet.", createMonth: "Start {m}", readOnly: "You can view this sheet but not change it.",
+    latest: "Current month", past: "Earlier month", prevMonth: "Previous month", nextMonthNav: "Next month",
+    backup: "Backup", backupHelp: "Readings are saved only on this phone. Save a backup file after each month and keep it safe (WhatsApp it to yourself).",
+    backupSave: "Save backup file", backupRestore: "Restore from backup", lastBackup: "Last backup: {d}", never: "never",
+    restoreAsk: "Replace all readings on this phone with the backup from {d}?", restoreYes: "Yes, restore", restored: "Backup restored.", badBackup: "This is not a Water Bills backup file.",
+    savedPhone: "Saved on this phone", backupSaved: "Backup file saved.",
+    linkedFlats: "Linked flats", flatsWord: "{n} flats", noLinked: "No flats linked. Use Edit flats to link.",
+    linkTo: "Linked to main meter", notLinked: "Not linked (own meter only)", mainNo: "Main meter {m}", noNumber: "no number",
+    underMain: "Under main meter {m}", noPrice: "Reading only, no bill", tapToOpen: "Tap to show flats", tapToClose: "Tap to hide flats"
+  },
+  hi: {
+    title: "पानी का बिल", rate: "प्रति यूनिट दर", perUnit: "प्रति यूनिट", block: "ब्लॉक",
+    old: "पुराना", new: "नया", units: "यूनिट", dues: "बकाया ₹", meter: "मीटर", mainMeter: "मुख्य मीटर",
+    entered: "{t} में से {n} फ्लैट भरे", blockTotal: "ब्लॉक {b} कुल", pdf: "PDF",
+    pdfSaved: "PDF सेव हो गई।", pdfNo: "PDF नहीं बन पाई। इंटरनेट देखें और पेज दोबारा खोलें।", pdfFail: "PDF सेव नहीं हुई।",
+    startNext: "{m} की रीडिंग शुरू करें", nextHelp: "इस महीने की नई रीडिंग {m} की पुरानी रीडिंग बन जाएगी। यह महीना सेव रहेगा।",
+    missing: "{n} फ्लैट की नई रीडिंग अभी बाकी है।", yesStart: "हाँ, {m} शुरू करें", cancel: "रद्द करें",
+    editList: "फ्लैट बदलें", done: "हो गया", addFlat: "+ फ्लैट जोड़ें", addMain: "+ मुख्य मीटर जोड़ें", remove: "हटाएँ", tapAgain: "हटाने के लिए फिर दबाएँ",
+    flatNo: "फ्लैट नं.", meterNo: "मीटर नं.", oldReading: "पुरानी रीडिंग", group: "मुख्य मीटर समूह",
+    common: "साझा खपत", flatsUsed: "फ्लैट खपत", mainUsed: "मुख्य मीटर खपत",
+    split: "हर फ्लैट में +{k} यूनिट जोड़ें ({n} फ्लैट)", splitDone: "हर फ्लैट में +{k} यूनिट जोड़े गए", needAll: "साझा खपत के लिए इस समूह की सभी रीडिंग भरें।",
+    lower: "नई रीडिंग पुरानी ({o}) से कम है।", meterHint: "मीटर {m} + {e} जोड़े", reset: "हटाएँ",
+    saving: "सेव हो रहा है…", saved: "सेव हो गया", saveErr: "सेव नहीं हुआ। फोन की मेमोरी भरी हो सकती है।",
+    loading: "रीडिंग लोड हो रही है…", slow: "रीडिंग लोड होने में देर हो रही है। इंटरनेट देखें।",
+    noDb: "इस व्यू में रीडिंग सेव नहीं हो सकती। Claude में साइन इन करके यह पेज खोलें।",
+    noMonths: "अभी कोई रीडिंग नहीं है।", createMonth: "{m} शुरू करें", readOnly: "आप यह शीट देख सकते हैं, बदल नहीं सकते।",
+    latest: "चालू महीना", past: "पिछला महीना", prevMonth: "पिछला महीना", nextMonthNav: "अगला महीना",
+    backup: "बैकअप", backupHelp: "रीडिंग सिर्फ इसी फोन में सेव होती है। हर महीने के बाद बैकअप फाइल सेव करें और सुरक्षित रखें (खुद को WhatsApp कर दें)।",
+    backupSave: "बैकअप फाइल सेव करें", backupRestore: "बैकअप से वापस लाएँ", lastBackup: "पिछला बैकअप: {d}", never: "कभी नहीं",
+    restoreAsk: "इस फोन की सारी रीडिंग को {d} के बैकअप से बदल दें?", restoreYes: "हाँ, वापस लाएँ", restored: "बैकअप वापस आ गया।", badBackup: "यह पानी बिल की बैकअप फाइल नहीं है।",
+    savedPhone: "इस फोन में सेव हो गया", backupSaved: "बैकअप फाइल सेव हो गई।",
+    linkedFlats: "जुड़े फ्लैट", flatsWord: "{n} फ्लैट", noLinked: "कोई फ्लैट जुड़ा नहीं। जोड़ने के लिए 'फ्लैट बदलें' दबाएँ।",
+    linkTo: "किस मुख्य मीटर से जुड़ा है", notLinked: "नहीं जुड़ा (सिर्फ अपना मीटर)", mainNo: "मुख्य मीटर {m}", noNumber: "बिना नंबर",
+    underMain: "मुख्य मीटर {m} के अंदर", noPrice: "सिर्फ रीडिंग, बिल नहीं", tapToOpen: "फ्लैट देखने के लिए दबाएँ", tapToClose: "फ्लैट छिपाने के लिए दबाएँ"
+  }
+};
+
+let lang = "en";
+try { lang = localStorage.getItem("wb-lang") || "en"; } catch (e) {}
+if (!T[lang]) lang = "en";
+const t = (k, v) => { let s = T[lang][k] ?? T.en[k] ?? k; if (v) for (const x in v) s = s.split("{" + x + "}").join(v[x]); return s; };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = id => document.getElementById(id);
+
+let db = null, downloads = null;
+let months = {};
+let curMonth = null, curBlock = null, editMode = false, loaded = false, readOnly = false;
+let pending = new Set(), saveTimer = null, dirty = false, inflight = false;
+
+/* ---------- maths ---------- */
+const parseNum = s => { s = String(s ?? "").replace(/,/g, "").trim(); if (s === "") return null; const n = Number(s); return Number.isFinite(n) ? n : null; };
+const round2 = n => Math.round(n * 100) / 100;
+const meterUnits = r => (r.new != null && r.old != null) ? round2(r.new - r.old) : null;
+const unitsOf = r => { const m = meterUnits(r); return m == null ? null : round2(m + (r.extra || 0)); };
+const amountOf = (r, rate) => { if (r.main) return null; const u = unitsOf(r); return u == null ? null : round2(u * (rate || 0) + (r.dues || 0)); };
+const money = n => "₹" + Number(n).toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const numTxt = n => n == null ? "" : String(n);
+
+function monthIds() { return Object.keys(months).sort(); }
+function monthLabel(id, l = lang, opts = { month: "long", year: "numeric" }) {
+  if (!id) return "";
+  const [y, m] = id.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleString(l === "hi" ? "hi-IN" : "en-IN", opts);
+}
+function nextId(id) { let [y, m] = id.split("-").map(Number); m++; if (m > 12) { m = 1; y++; } return y + "-" + String(m).padStart(2, "0"); }
+function thisMonthId() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+const M = () => months[curMonth];
+function blocksOf(mo) { return mo ? [...new Set(mo.rows.map(r => r.block))].sort() : []; }
+function rowsOf(block) { const mo = M(); return mo ? mo.rows.filter(r => r.block === block) : []; }
+/* main meter links: a flat's `link` holds its main meter's row id */
+function normalize(mo) {
+  if (!mo || !Array.isArray(mo.rows)) return mo;
+  mo.rows.forEach(r => {
+    if (r.link === undefined) {
+      const m = r.main ? null : (r.group ? mo.rows.find(x => x.main && x.block === r.block && x.group === r.group) : null);
+      r.link = m ? m.id : "";
+    }
+    if (r.main) r.link = "";
+    delete r.group;
+  });
+  const mainIds = new Set(mo.rows.filter(r => r.main).map(r => r.id));
+  mo.rows.forEach(r => { if (r.link && !mainIds.has(r.link)) r.link = ""; });
+  return mo;
+}
+function linkedOf(main) { const mo = M(); return mo ? mo.rows.filter(r => !r.main && r.link === main.id) : []; }
+function mainName(main) {
+  if (main.meter) return main.meter;
+  const mains = rowsOf(main.block).filter(r => r.main);
+  return t("noNumber") + " " + (mains.indexOf(main) + 1);
+}
+/* display order: flats with no main meter stay in place; a main meter shows its linked flats inside it */
+function displayItems(block) {
+  const rows = rowsOf(block);
+  const mainIds = new Set(rows.filter(r => r.main).map(r => r.id));
+  const out = [];
+  rows.forEach(r => {
+    if (r.main) out.push({ main: r, flats: rows.filter(f => !f.main && f.link === r.id) });
+    else if (!r.link || !mainIds.has(r.link)) out.push({ flat: r });
+  });
+  return out;
+}
+let openMains = new Set();
+try { openMains = new Set(JSON.parse(localStorage.getItem("wb-open") || "[]")); } catch (e) {}
+function saveOpen() { try { localStorage.setItem("wb-open", JSON.stringify([...openMains])); } catch (e) {} }
+
+function newRowId() { return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+/* ---------- saving ---------- */
+function setStatus(kind) {
+  const el = $("save-status");
+  el.className = "status" + (kind === "error" ? " err" : "");
+  el.textContent = kind === "saving" ? t("saving") : kind === "saved" ? t("savedPhone") : kind === "error" ? t("saveErr") : "";
+}
+const STORE_KEY = "wb-months";
+function persist() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(months)); dirty = false; setStatus("saved"); }
+  catch (e) { setStatus("error"); }
+}
+function scheduleSave() {
+  dirty = true; setStatus("saving");
+  clearTimeout(saveTimer); saveTimer = setTimeout(persist, 300);
+}
+function showNotice(msg) { const n = $("notice"); n.textContent = msg; n.hidden = !msg; }
+
+/* ---------- rendering ---------- */
+function renderStatic() {
+  document.documentElement.lang = lang === "hi" ? "hi" : "en";
+  $("t-title").textContent = t("title");
+  $("lang-en").setAttribute("aria-pressed", lang === "en");
+  $("lang-hi").setAttribute("aria-pressed", lang === "hi");
+  $("t-rate").textContent = t("rate");
+  $("t-perunit").textContent = t("perUnit");
+  $("prev-month").setAttribute("aria-label", t("prevMonth"));
+  $("next-month").setAttribute("aria-label", t("nextMonthNav"));
+  $("add-flat").textContent = t("addFlat");
+  $("add-main").textContent = t("addMain");
+  $("next-no").textContent = t("cancel");
+  $("t-loading") && ($("t-loading").textContent = t("loading"));
+}
+
+function renderAll() {
+  renderStatic();
+  const mo = M();
+  const ids = monthIds();
+  const idx = ids.indexOf(curMonth);
+  $("month-name").textContent = mo ? monthLabel(curMonth) : "—";
+  $("month-sub").textContent = mo ? (idx === ids.length - 1 ? t("latest") : t("past")) : "";
+  $("prev-month").disabled = idx <= 0;
+  $("next-month").disabled = idx < 0 || idx >= ids.length - 1;
+  const ri = $("rate-input");
+  ri.disabled = !mo || readOnly;
+  if (document.activeElement !== ri) ri.value = mo ? numTxt(mo.rate) : "";
+
+  const blocks = blocksOf(mo);
+  if (!blocks.includes(curBlock)) curBlock = blocks[0] || null;
+  renderTabs(blocks);
+  renderList();
+
+  $("edit-toggle").hidden = !mo || readOnly;
+  $("edit-toggle").textContent = editMode ? t("done") : t("editList");
+  $("edit-toggle").classList.toggle("on", editMode);
+  $("edit-actions").hidden = !editMode || !mo;
+
+  const isLatest = mo && idx === ids.length - 1;
+  $("next-section").hidden = !isLatest || editMode || readOnly;
+  if (isLatest) {
+    const nm = monthLabel(nextId(curMonth));
+    $("start-next").textContent = t("startNext", { m: nm });
+    $("next-help").textContent = t("nextHelp", { m: nm });
+    $("next-yes").textContent = t("yesStart", { m: nm });
+  }
+  $("pdf-label").textContent = curBlock ? t("pdf") + " · " + curBlock : t("pdf");
+  $("pdf-btn").disabled = !curBlock;
+  refreshDerived();
+}
+
+function renderTabs(blocks) {
+  const nav = $("tabs");
+  nav.innerHTML = blocks.map(b => `<button class="tab" role="tab" type="button" data-block="${esc(b)}" aria-selected="${b === curBlock}"><b>${esc(t("block"))} ${esc(b)}</b><small class="num" data-count="${esc(b)}"></small></button>`).join("");
+}
+
+function renderList() {
+  const list = $("list");
+  const mo = M();
+  if (!loaded) return;
+  if (!mo) {
+    const m = thisMonthId();
+    list.innerHTML = `<div class="empty-state"><span>${esc(t("noMonths"))}</span>${!readOnly ? `<button class="big-btn" type="button" data-act="create">${esc(t("createMonth", { m: monthLabel(m) }))}</button>` : ""}</div>`;
+    $("progress").textContent = "";
+    return;
+  }
+  list.innerHTML = displayItems(curBlock).map(it => {
+    if (it.flat) return editMode ? editCard(it.flat) : entryCard(it.flat);
+    const open = editMode || openMains.has(it.main.id);
+    const mid = esc(it.main.id);
+    const names = it.flats.map(f => esc(f.flat || "—")).join(" · ");
+    return `<section class="group" data-main="${mid}">
+      ${editMode ? editCard(it.main) : entryCard(it.main)}
+      ${editMode ? "" : `<button class="expand" type="button" data-act="toggle" aria-expanded="${open}" aria-controls="gf-${mid}">
+        <span class="names">${esc(t("linkedFlats"))} (${it.flats.length})<small>${names || esc(t("noLinked"))}</small></span>
+        <span class="gprog num" data-f="gprog"></span><svg class="chev" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M5 8l6 6 6-6" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`}
+      <div class="group-flats" id="gf-${mid}"${open ? "" : " hidden"}>
+        ${it.flats.map(f => editMode ? editCard(f) : entryCard(f, it.main)).join("") || (editMode ? `<p class="muted-line">${esc(t("noLinked"))}</p>` : "")}
+      </div>
+    </section>`;
+  }).join("");
+}
+
+function entryCard(r, parent) {
+  const id = esc(r.id);
+  const ro = readOnly ? " readonly" : "";
+  if (r.main) {
+    return `<article class="card main" data-id="${id}">
+      <div class="card-top"><div><div class="main-badge">${esc(t("mainMeter"))}</div><div class="main-meter-no num">${esc(mainName(r))}</div></div><div class="no-price">${esc(t("noPrice"))}</div></div>
+      <div class="fields three">
+        <div class="f"><span class="lbl">${esc(t("old"))}</span><span class="val num">${esc(numTxt(r.old) || "—")}</span></div>
+        <div class="f"><label class="lbl" for="new-${id}">${esc(t("new"))}</label><input id="new-${id}" class="num new-in" data-k="new" inputmode="numeric" enterkeyhint="next" autocomplete="off" value="${esc(numTxt(r.new))}"${ro}></div>
+        <div class="f"><span class="lbl">${esc(t("units"))}</span><span class="val num" data-f="mu"></span></div>
+      </div>
+      <div class="hint" data-f="hint"></div>
+      <div class="group-info" data-f="group"></div>
+    </article>`;
+  }
+  return `<article class="card" data-id="${id}">
+    <div class="card-top">
+      <div><div class="flat">${esc(r.flat || "—")}</div><div class="meter num">${esc(t("meter"))} ${esc(r.meter || "—")}</div>${parent ? `<div class="linked-tag num">${esc(t("underMain", { m: mainName(parent) }))}</div>` : ""}</div>
+      <div class="amt num" data-f="amt"></div>
+    </div>
+    <div class="fields">
+      <div class="f"><span class="lbl">${esc(t("old"))}</span><span class="val num">${esc(numTxt(r.old) || "—")}</span></div>
+      <div class="f"><label class="lbl" for="new-${id}">${esc(t("new"))}</label><input id="new-${id}" class="num new-in" data-k="new" inputmode="numeric" enterkeyhint="next" autocomplete="off" value="${esc(numTxt(r.new))}"${ro}></div>
+      <div class="f"><label class="lbl" for="units-${id}">${esc(t("units"))}</label><input id="units-${id}" class="num" data-k="units" inputmode="numeric" autocomplete="off"${ro}></div>
+      <div class="f"><label class="lbl" for="dues-${id}">${esc(t("dues"))}</label><input id="dues-${id}" class="num" data-k="dues" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(r.dues ? numTxt(r.dues) : "")}"${ro}></div>
+    </div>
+    <div class="hint" data-f="hint"></div>
+  </article>`;
+}
+
+function editCard(r) {
+  const id = esc(r.id);
+  if (r.main) {
+    return `<article class="card main" data-id="${id}">
+      <div class="main-badge">${esc(t("mainMeter"))}</div>
+      <div class="edit-grid">
+        <div class="f"><label class="lbl" for="em-${id}">${esc(t("meterNo"))}</label><input id="em-${id}" class="num" data-e="meter" autocomplete="off" value="${esc(r.meter)}"></div>
+        <div class="f"><label class="lbl" for="eo-${id}">${esc(t("oldReading"))}</label><input id="eo-${id}" class="num" data-e="old" inputmode="numeric" autocomplete="off" value="${esc(numTxt(r.old))}"></div>
+      </div>
+      <button class="danger" type="button" data-act="del">${esc(t("remove"))}</button>
+    </article>`;
+  }
+  const mains = rowsOf(r.block).filter(x => x.main);
+  const opts = [`<option value="">${esc(t("notLinked"))}</option>`]
+    .concat(mains.map(m => `<option value="${esc(m.id)}"${r.link === m.id ? " selected" : ""}>${esc(t("mainNo", { m: mainName(m) }))}</option>`)).join("");
+  return `<article class="card" data-id="${id}">
+    <div class="edit-grid">
+      <div class="f"><label class="lbl" for="ef-${id}">${esc(t("flatNo"))}</label><input id="ef-${id}" data-e="flat" autocomplete="off" value="${esc(r.flat)}"></div>
+      <div class="f"><label class="lbl" for="em-${id}">${esc(t("meterNo"))}</label><input id="em-${id}" class="num" data-e="meter" autocomplete="off" value="${esc(r.meter)}"></div>
+      <div class="f"><label class="lbl" for="eo-${id}">${esc(t("oldReading"))}</label><input id="eo-${id}" class="num" data-e="old" inputmode="numeric" autocomplete="off" value="${esc(numTxt(r.old))}"></div>
+      ${mains.length ? `<div class="f full"><label class="lbl" for="el-${id}">${esc(t("linkTo"))}</label><select id="el-${id}" data-e="link">${opts}</select></div>` : ""}
+    </div>
+    <button class="danger" type="button" data-act="del">${esc(t("remove"))}</button>
+  </article>`;
+}
+
+function groupInfo(main) {
+  const flats = linkedOf(main);
+  if (!flats.length) return "";
+  const mm = meterUnits(main);
+  if (mm == null || flats.some(f => meterUnits(f) == null)) return `<span>${esc(t("needAll"))}</span>`;
+  const sum = round2(flats.reduce((a, f) => a + meterUnits(f), 0));
+  const common = round2(mm - sum);
+  const k = Math.max(0, Math.ceil(common / flats.length));
+  let html = `<span class="num">${esc(t("mainUsed"))} <b>${mm}</b> − ${esc(t("flatsUsed"))} <b>${sum}</b> = ${esc(t("common"))} <b>${common}</b></span>`;
+  if (k > 0 && !readOnly) {
+    html += flats.every(f => (f.extra || 0) === k)
+      ? `<span class="done">✓ ${esc(t("splitDone", { k }))}</span>`
+      : `<button class="split" type="button" data-act="split">${esc(t("split", { k, n: flats.length }))}</button>`;
+  }
+  return html;
+}
+
+function refreshDerived() {
+  const mo = M();
+  if (!mo) { $("bar-label").textContent = ""; $("bar-amount").textContent = "—"; return; }
+  const rate = mo.rate || 0;
+  if (!editMode) {
+    document.querySelectorAll("#list .card").forEach(card => {
+      const r = mo.rows.find(x => x.id === card.dataset.id); if (!r) return;
+      const mu = meterUnits(r), u = unitsOf(r);
+      const hint = card.querySelector('[data-f="hint"]');
+      const newIn = card.querySelector('[data-k="new"]');
+      const bad = mu != null && mu < 0;
+      newIn.classList.toggle("bad", bad);
+      card.classList.toggle("filled", r.new != null && !bad);
+      if (r.main) {
+        card.querySelector('[data-f="mu"]').textContent = mu == null ? "—" : mu;
+        hint.className = "hint" + (bad ? " warn" : "");
+        hint.textContent = bad ? t("lower", { o: r.old }) : "";
+        card.querySelector('[data-f="group"]').innerHTML = groupInfo(r);
+        return;
+      }
+      const ui = card.querySelector('[data-k="units"]');
+      ui.disabled = mu == null;
+      if (document.activeElement !== ui) ui.value = u == null ? "" : u;
+      ui.classList.toggle("edited", !!r.extra);
+      const a = amountOf(r, rate);
+      const amt = card.querySelector('[data-f="amt"]');
+      amt.textContent = a == null ? "—" : money(a);
+      amt.classList.toggle("empty", a == null);
+      if (bad) { hint.className = "hint warn"; hint.textContent = t("lower", { o: r.old }); }
+      else if (r.extra && mu != null) {
+        hint.className = "hint";
+        hint.innerHTML = `<span class="num">${esc(t("meterHint", { m: mu, e: r.extra }))}</span>${readOnly ? "" : `<button class="mini" type="button" data-act="reset">${esc(t("reset"))}</button>`}`;
+      } else { hint.className = "hint"; hint.textContent = ""; }
+    });
+  }
+  document.querySelectorAll("#list .group").forEach(g => {
+    const main = mo.rows.find(x => x.id === g.dataset.main); const el = g.querySelector('[data-f="gprog"]');
+    if (!main || !el) return;
+    const fl = linkedOf(main); el.textContent = fl.length ? fl.filter(f => f.new != null).length + "/" + fl.length : "";
+  });
+  // tab counts
+  blocksOf(mo).forEach(b => {
+    const flats = mo.rows.filter(r => r.block === b && !r.main);
+    const n = flats.filter(r => r.new != null).length;
+    const el = document.querySelector(`[data-count="${CSS.escape(b)}"]`);
+    if (el) { el.textContent = n + "/" + flats.length; el.parentElement.classList.toggle("done", flats.length > 0 && n === flats.length); }
+  });
+  const flats = rowsOf(curBlock).filter(r => !r.main);
+  const n = flats.filter(r => r.new != null).length;
+  $("progress").textContent = t("entered", { n, t: flats.length });
+  const total = round2(flats.reduce((s, r) => s + (amountOf(r, rate) || 0), 0));
+  $("bar-label").textContent = curBlock ? t("blockTotal", { b: curBlock }) + " · " + n + "/" + flats.length : "";
+  $("bar-amount").textContent = money(total);
+}
+
+/* ---------- events ---------- */
+$("lang-en").onclick = () => setLang("en");
+$("lang-hi").onclick = () => setLang("hi");
+function setLang(l) { lang = l; try { localStorage.setItem("wb-lang", l); } catch (e) {} renderAll(); }
+
+$("prev-month").onclick = () => { const ids = monthIds(); const i = ids.indexOf(curMonth); if (i > 0) { curMonth = ids[i - 1]; editMode = false; closeConfirm(); renderAll(); } };
+$("next-month").onclick = () => { const ids = monthIds(); const i = ids.indexOf(curMonth); if (i >= 0 && i < ids.length - 1) { curMonth = ids[i + 1]; editMode = false; closeConfirm(); renderAll(); } };
+
+$("rate-input").addEventListener("input", e => {
+  const mo = M(); if (!mo || readOnly) return;
+  mo.rate = parseNum(e.target.value) ?? 0;
+  refreshDerived(); scheduleSave();
+});
+
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-block]"); if (!b) return;
+  curBlock = b.dataset.block; renderAll(); window.scrollTo({ top: 0 });
+});
+
+$("edit-toggle").onclick = () => { editMode = !editMode; closeConfirm(); renderAll(); };
+
+$("list").addEventListener("input", e => {
+  const card = e.target.closest(".card"); if (!card || readOnly) return;
+  const mo = M(); const r = mo.rows.find(x => x.id === card.dataset.id); if (!r) return;
+  const k = e.target.dataset.k, ek = e.target.dataset.e;
+  if (k === "new") r.new = parseNum(e.target.value);
+  else if (k === "units") {
+    const v = parseNum(e.target.value), mu = meterUnits(r);
+    r.extra = (v == null || mu == null) ? 0 : round2(v - mu);
+  }
+  else if (k === "dues") r.dues = parseNum(e.target.value) || 0;
+  else if (ek === "old") r.old = parseNum(e.target.value);
+  else if (ek === "link") { r.link = e.target.value; r.extra = 0; scheduleSave(); renderAll(); const s = $("el-" + r.id); if (s) { s.focus(); s.scrollIntoView({ block: "center" }); } return; }
+  else if (ek) r[ek] = e.target.value.trim();
+  else return;
+  if (!editMode) refreshDerived();
+  scheduleSave();
+});
+
+$("list").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.target.dataset.k !== "new") return;
+  e.preventDefault();
+  const all = [...document.querySelectorAll('#list [data-k="new"]')].filter(i => i.offsetParent !== null);
+  const nx = all[all.indexOf(e.target) + 1];
+  if (nx) { nx.focus(); nx.scrollIntoView({ block: "center" }); } else e.target.blur();
+});
+
+$("list").addEventListener("click", e => {
+  const btn = e.target.closest("[data-act]"); if (!btn) return;
+  const act = btn.dataset.act;
+  if (act === "toggle") {
+    const g = btn.closest(".group"); const id = g.dataset.main; const box = g.querySelector(".group-flats");
+    const open = box.hidden; box.hidden = !open; btn.setAttribute("aria-expanded", open);
+    open ? openMains.add(id) : openMains.delete(id); saveOpen();
+    if (open) { const first = box.querySelector('[data-k="new"]'); if (first && first.value === "" && !readOnly) first.focus({ preventScroll: true }); }
+    return;
+  }
+  if (readOnly) return;
+  if (act === "create") { createMonth(thisMonthId(), []); return; }
+  const mo = M(); if (!mo) return;
+  const card = btn.closest(".card");
+  const r = card ? mo.rows.find(x => x.id === card.dataset.id) : mo.rows.find(x => x.id === btn.closest(".group")?.dataset.main);
+  if (act === "split") {
+    const main = r;
+    const flats = linkedOf(main);
+    const sum = flats.reduce((a, f) => a + meterUnits(f), 0);
+    const k = Math.max(0, Math.ceil((meterUnits(main) - sum) / flats.length));
+    flats.forEach(f => f.extra = k);
+    refreshDerived(); scheduleSave();
+  } else if (act === "reset" && r) {
+    r.extra = 0; refreshDerived(); scheduleSave();
+  } else if (act === "del" && r) {
+    if (!btn.classList.contains("armed")) { btn.classList.add("armed"); btn.textContent = t("tapAgain"); setTimeout(() => { if (btn.isConnected) { btn.classList.remove("armed"); btn.textContent = t("remove"); } }, 4000); return; }
+    if (r.main) mo.rows.forEach(x => { if (x.link === r.id) { x.link = ""; x.extra = 0; } });
+    mo.rows = mo.rows.filter(x => x !== r); renderAll(); scheduleSave();
+  }
+});
+
+function addRow(main) {
+  const mo = M(); if (!mo || !curBlock) return;
+  const row = { id: newRowId(), block: curBlock, flat: main ? "MAIN METER" : "", meter: "", main, link: "", old: null, new: null, extra: 0, dues: 0 };
+  mo.rows.push(row); renderAll(); scheduleSave();
+  const el = $((main ? "em-" : "ef-") + row.id); if (el) { el.focus(); el.scrollIntoView({ block: "center" }); }
+}
+$("add-flat").onclick = () => addRow(false);
+$("add-main").onclick = () => addRow(true);
+
+function closeConfirm() { $("next-confirm").hidden = true; $("start-next").hidden = false; }
+$("start-next").onclick = () => {
+  const mo = M(); if (!mo) return;
+  const missing = mo.rows.filter(r => !r.main && r.new == null).length;
+  $("next-missing").hidden = !missing;
+  $("next-missing").textContent = missing ? t("missing", { n: missing }) : "";
+  $("next-confirm").hidden = false; $("start-next").hidden = true;
+  $("next-yes").focus();
+};
+$("next-no").onclick = closeConfirm;
+$("next-yes").onclick = () => {
+  const mo = M(); if (!mo) return;
+  const rows = mo.rows.map(r => ({ ...r, old: r.new != null ? r.new : r.old, new: null, extra: 0, dues: 0 }));
+  createMonth(nextId(curMonth), rows, mo.rate);
+};
+function createMonth(id, rows, rate = 0) {
+  if (readOnly) return;
+  months[id] = { month: id, rate, rows };
+  curMonth = id; editMode = rows.length === 0; closeConfirm();
+  renderAll(); scheduleSave(); window.scrollTo({ top: 0 });
+}
+
+/* ---------- PDF ---------- */
+$("pdf-btn").onclick = async () => {
+  const mo = M(); if (!mo || !curBlock) return;
+  if (!window.jspdf) { showNotice(t("pdfNo")); return; }
+  const block = curBlock;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const W = doc.internal.pageSize.getWidth();
+  const mLabel = monthLabel(curMonth, "en", { month: "short", year: "numeric" }).toUpperCase();
+  doc.setFont("helvetica", "bold"); doc.setFontSize(16);
+  doc.text(`${block}-BLOCK COLLECTION FOR MONTH OF ${mLabel}`, W / 2, 14, { align: "center" });
+  doc.setFont("helvetica", "normal");
+  const rate = mo.rate || 0;
+  const rs = n => n == null ? "" : n.toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + "/-";
+  /* paper order: linked flats first, then their main meter row */
+  const rows = [];
+  displayItems(block).forEach(it => { if (it.flat) rows.push(it.flat); else { rows.push(...it.flats, it.main); } });
+  let total = 0;
+  const body = rows.map(r => {
+    const mu = meterUnits(r), u = unitsOf(r);
+    let unitTxt = "";
+    if (mu != null) unitTxt = (!r.main && r.extra) ? `${mu}+${r.extra}=${u}` : String(u ?? mu);
+    const a = amountOf(r, rate); if (a != null) total += a;
+    const linkedNames = r.main ? rowsOf(block).filter(f => !f.main && f.link === r.id).map(f => f.flat).join(", ") : "";
+    return [r.main ? "MAIN METER" + (linkedNames ? "\n(" + linkedNames + ")" : "") : (r.flat || ""), r.meter || "", numTxt(r.old), numTxt(r.new), unitTxt,
+      r.main ? "" : (r.dues ? rs(r.dues) : "-"), r.main ? "" : rs(a), "", ""];
+  });
+  body.push([{ content: "TOTAL", colSpan: 6, styles: { halign: "right", fontStyle: "bold" } }, { content: rs(round2(total)), styles: { fontStyle: "bold" } }, "", ""]);
+  doc.autoTable({
+    startY: 20, theme: "grid",
+    head: [["FLAT NO", "METER NO", "OLD UNIT", "NEW UNIT", "TOTAL UNIT", "DUES AMOUNT", "TOTAL AMOUNT", "RECEIVED AMOUNT", "SIGNATURE"]],
+    body,
+    styles: { font: "helvetica", fontSize: 11, cellPadding: 2.2, minCellHeight: 10, valign: "middle", halign: "center", lineColor: [40, 40, 40], lineWidth: 0.25, textColor: [15, 15, 15] },
+    headStyles: { fillColor: [225, 235, 238], textColor: [15, 15, 15], fontStyle: "bold", fontSize: 9.5 },
+    columnStyles: { 0: { cellWidth: 30, halign: "left" }, 1: { cellWidth: 26 }, 2: { cellWidth: 22 }, 3: { cellWidth: 22 }, 4: { cellWidth: 26 }, 5: { cellWidth: 26 }, 6: { cellWidth: 28 }, 7: { cellWidth: 40 }, 8: { cellWidth: 49 } },
+    didParseCell: d => { if (d.section === "body" && rows[d.row.index]?.main) { d.cell.styles.fillColor = [238, 238, 238]; d.cell.styles.fontStyle = "italic"; } },
+    margin: { left: 14, right: 14 }
+  });
+  const pages = doc.getNumberOfPages();
+  for (let p = 1; p <= pages; p++) {
+    doc.setPage(p); doc.setFontSize(8.5); doc.setTextColor(110);
+    doc.text(`Generated ${new Date().toLocaleDateString("en-IN")} · Page ${p} of ${pages}`, W - 14, doc.internal.pageSize.getHeight() - 7, { align: "right" });
+  }
+  const filename = `${block}-Block-Water-${monthLabel(curMonth, "en", { month: "short", year: "numeric" }).replace(/\s+/g, "-")}.pdf`;
+  try { doc.save(filename); showNotice(""); setStatusMsg(t("pdfSaved")); } catch (e) { showNotice(t("pdfFail")); }
+};
+function setStatusMsg(msg) { const el = $("save-status"); el.className = "status"; el.textContent = msg; }
+
+/* ---------- backup ---------- */
+const dateTxt = iso => new Date(iso).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" });
+function renderBackup() {
+  $("t-backup").textContent = t("backup");
+  $("t-backup-help").textContent = t("backupHelp");
+  $("backup-save").textContent = t("backupSave");
+  $("t-restore").textContent = t("backupRestore");
+  $("restore-yes").textContent = t("restoreYes");
+  $("restore-no").textContent = t("cancel");
+  let last = null; try { last = localStorage.getItem("wb-last-backup"); } catch (e) {}
+  $("last-backup").textContent = t("lastBackup", { d: last ? dateTxt(last) : t("never") });
+}
+$("backup-save").onclick = () => {
+  const now = new Date();
+  const blob = new Blob([JSON.stringify({ app: "water-bills", savedAt: now.toISOString(), months }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "water-bills-backup-" + now.toISOString().slice(0, 10) + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  try { localStorage.setItem("wb-last-backup", now.toISOString()); } catch (e) {}
+  renderBackup(); setStatusMsg(t("backupSaved"));
+};
+let pendingRestore = null;
+$("backup-file").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || d.app !== "water-bills" || !d.months || typeof d.months !== "object") throw 0;
+    pendingRestore = d;
+    $("restore-ask").textContent = t("restoreAsk", { d: dateTxt(d.savedAt) });
+    $("restore-confirm").hidden = false;
+    $("restore-yes").focus();
+  } catch (err) { showNotice(t("badBackup")); }
+});
+$("restore-no").onclick = () => { pendingRestore = null; $("restore-confirm").hidden = true; };
+$("restore-yes").onclick = () => {
+  if (!pendingRestore) return;
+  months = {}; for (const k in pendingRestore.months) months[k] = normalize(pendingRestore.months[k]);
+  pendingRestore = null; $("restore-confirm").hidden = true;
+  const ids = monthIds(); curMonth = ids[ids.length - 1] || null; editMode = false;
+  persist(); renderAll(); showNotice(""); setStatusMsg(t("restored")); window.scrollTo({ top: 0 });
+};
+const _renderAll = renderAll;
+renderAll = function () { _renderAll(); renderBackup(); };
+
+/* ---------- start ---------- */
+const SEED = {"2026-10":{"month":"2026-10","rate":100,"rows":[{"id":"a01","block":"A","flat":"AG-01","meter":"5926","main":false,"old":442,"new":450,"extra":0,"dues":0,"link":""},{"id":"a02","block":"A","flat":"AG-02","meter":"161541","main":false,"old":89,"new":91,"extra":0,"dues":0,"link":""},{"id":"a03","block":"A","flat":"AF-01","meter":"301598","main":false,"old":549,"new":553,"extra":3,"dues":0,"link":"a05"},{"id":"a04","block":"A","flat":"AF-04","meter":"301597","main":false,"old":802,"new":813,"extra":3,"dues":0,"link":"a05"},{"id":"a05","block":"A","flat":"MAIN METER","meter":"301596","main":true,"old":1520,"new":1538,"extra":0,"dues":0,"link":""},{"id":"a06","block":"A","flat":"AF-02","meter":"3225443","main":false,"old":635,"new":641,"extra":2,"dues":0,"link":"a08"},{"id":"a07","block":"A","flat":"AF-03","meter":"144301","main":false,"old":342,"new":355,"extra":3,"dues":0,"link":"a08"},{"id":"a08","block":"A","flat":"MAIN METER","meter":"3590","main":true,"old":1990,"new":2014,"extra":0,"dues":0,"link":""},{"id":"a09","block":"A","flat":"AS-01","meter":"117571","main":false,"old":657,"new":671,"extra":0,"dues":0,"link":""},{"id":"a10","block":"A","flat":"AS-03","meter":"128439","main":false,"old":52,"new":57,"extra":0,"dues":0,"link":""},{"id":"a11","block":"A","flat":"AS-04","meter":"8322","main":false,"old":1064,"new":1079,"extra":0,"dues":0,"link":""},{"id":"a12","block":"A","flat":"AT-01","meter":"58212","main":false,"old":533,"new":540,"extra":0,"dues":0,"link":""},{"id":"a13","block":"A","flat":"AT-02","meter":"122392","main":false,"old":822,"new":834,"extra":0,"dues":0,"link":""},{"id":"b01","block":"B","flat":"BG-01","meter":"134367","main":false,"old":159,"new":166,"extra":1,"dues":0,"link":"b04"},{"id":"b02","block":"B","flat":"BG-02","meter":"324180","main":false,"old":437,"new":451,"extra":1,"dues":0,"link":"b04"},{"id":"b03","block":"B","flat":"B-102","meter":"33934","main":false,"old":487,"new":497,"extra":1,"dues":0,"link":"b04"},{"id":"b04","block":"B","flat":"MAIN METER","meter":"3575","main":true,"old":3034,"new":3066,"extra":0,"dues":0,"link":""},{"id":"b05","block":"B","flat":"BG-03","meter":"5962","main":false,"old":383,"new":395,"extra":0,"dues":0,"link":""},{"id":"b06","block":"B","flat":"BG-04","meter":"4064","main":false,"old":743,"new":756,"extra":0,"dues":0,"link":""},{"id":"b07","block":"B","flat":"B-101","meter":"117413","main":false,"old":78,"new":91,"extra":0,"dues":0,"link":""},{"id":"b08","block":"B","flat":"B-104","meter":"117406","main":false,"old":375,"new":393,"extra":0,"dues":0,"link":""},{"id":"b09","block":"B","flat":"BS-01","meter":"7823","main":false,"old":89,"new":106,"extra":0,"dues":0,"link":""},{"id":"b10","block":"B","flat":"BS-02","meter":"16306","main":false,"old":208,"new":219,"extra":0,"dues":0,"link":""},{"id":"b11","block":"B","flat":"BS-03","meter":"3616","main":false,"old":1053,"new":1060,"extra":0,"dues":0,"link":""},{"id":"b12","block":"B","flat":"BS-04","meter":"7740","main":false,"old":939,"new":947,"extra":0,"dues":0,"link":""},{"id":"b13","block":"B","flat":"B-103","meter":"8002","main":false,"old":1117,"new":1128,"extra":0,"dues":0,"link":""},{"id":"b14","block":"B","flat":"BT-01","meter":"8316","main":false,"old":470,"new":479,"extra":0,"dues":400,"link":""},{"id":"b15","block":"B","flat":"BT-02","meter":"161806","main":false,"old":50,"new":52,"extra":0,"dues":0,"link":""},{"id":"c01","block":"C","flat":"CF-02","meter":"112255","main":false,"old":735,"new":740,"extra":0,"dues":0,"link":""},{"id":"c02","block":"C","flat":"CS-03","meter":"3569","main":false,"old":421,"new":425,"extra":0,"dues":0,"link":""},{"id":"c03","block":"C","flat":"CT-01","meter":"288390","main":false,"old":228,"new":249,"extra":0,"dues":0,"link":""},{"id":"c04","block":"C","flat":"CT-02","meter":"3593","main":false,"old":864,"new":870,"extra":0,"dues":0,"link":""},{"id":"c05","block":"C","flat":"CG-02","meter":"282581","main":false,"old":264,"new":276,"extra":0,"dues":0,"link":""},{"id":"c06","block":"C","flat":"CF-01","meter":"137315","main":false,"old":346,"new":358,"extra":2,"dues":0,"link":"c09"},{"id":"c07","block":"C","flat":"CF-04","meter":"137416","main":false,"old":239,"new":245,"extra":2,"dues":0,"link":"c09"},{"id":"c08","block":"C","flat":"CG-01","meter":"137471","main":false,"old":193,"new":196,"extra":2,"dues":0,"link":"c09"},{"id":"c09","block":"C","flat":"MAIN METER","meter":"156133","main":true,"old":2409,"new":2434,"extra":0,"dues":0,"link":""},{"id":"c10","block":"C","flat":"CS-02","meter":"134396","main":false,"old":285,"new":292,"extra":3,"dues":0,"link":"c14"},{"id":"c11","block":"C","flat":"CS-04","meter":"23451","main":false,"old":592,"new":595,"extra":3,"dues":0,"link":"c14"},{"id":"c12","block":"C","flat":"CF-03","meter":"137174","main":false,"old":611,"new":620,"extra":3,"dues":0,"link":"c14"},{"id":"c13","block":"C","flat":"CG-03","meter":"133350","main":false,"old":92,"new":95,"extra":3,"dues":0,"link":"c14"},{"id":"c14","block":"C","flat":"MAIN METER","meter":"","main":true,"old":1244,"new":1277,"extra":0,"dues":0,"link":""}]},"2026-11":{"month":"2026-11","rate":100,"rows":[{"id":"a01","block":"A","flat":"AG-01","meter":"5926","main":false,"old":450,"new":null,"extra":0,"dues":0,"link":""},{"id":"a02","block":"A","flat":"AG-02","meter":"161541","main":false,"old":91,"new":null,"extra":0,"dues":0,"link":""},{"id":"a03","block":"A","flat":"AF-01","meter":"301598","main":false,"old":553,"new":null,"extra":0,"dues":0,"link":"a05"},{"id":"a04","block":"A","flat":"AF-04","meter":"301597","main":false,"old":813,"new":null,"extra":0,"dues":0,"link":"a05"},{"id":"a05","block":"A","flat":"MAIN METER","meter":"301596","main":true,"old":1538,"new":null,"extra":0,"dues":0,"link":""},{"id":"a06","block":"A","flat":"AF-02","meter":"3225443","main":false,"old":641,"new":null,"extra":0,"dues":0,"link":"a08"},{"id":"a07","block":"A","flat":"AF-03","meter":"144301","main":false,"old":355,"new":null,"extra":0,"dues":0,"link":"a08"},{"id":"a08","block":"A","flat":"MAIN METER","meter":"3590","main":true,"old":2014,"new":null,"extra":0,"dues":0,"link":""},{"id":"a09","block":"A","flat":"AS-01","meter":"117571","main":false,"old":671,"new":null,"extra":0,"dues":0,"link":""},{"id":"a10","block":"A","flat":"AS-03","meter":"128439","main":false,"old":57,"new":null,"extra":0,"dues":0,"link":""},{"id":"a11","block":"A","flat":"AS-04","meter":"8322","main":false,"old":1079,"new":null,"extra":0,"dues":0,"link":""},{"id":"a12","block":"A","flat":"AT-01","meter":"58212","main":false,"old":540,"new":null,"extra":0,"dues":0,"link":""},{"id":"a13","block":"A","flat":"AT-02","meter":"122392","main":false,"old":834,"new":null,"extra":0,"dues":0,"link":""},{"id":"b01","block":"B","flat":"BG-01","meter":"134367","main":false,"old":166,"new":null,"extra":0,"dues":0,"link":"b04"},{"id":"b02","block":"B","flat":"BG-02","meter":"324180","main":false,"old":451,"new":null,"extra":0,"dues":0,"link":"b04"},{"id":"b03","block":"B","flat":"B-102","meter":"33934","main":false,"old":497,"new":null,"extra":0,"dues":0,"link":"b04"},{"id":"b04","block":"B","flat":"MAIN METER","meter":"3575","main":true,"old":3066,"new":null,"extra":0,"dues":0,"link":""},{"id":"b05","block":"B","flat":"BG-03","meter":"5962","main":false,"old":395,"new":null,"extra":0,"dues":0,"link":""},{"id":"b06","block":"B","flat":"BG-04","meter":"4064","main":false,"old":756,"new":null,"extra":0,"dues":0,"link":""},{"id":"b07","block":"B","flat":"B-101","meter":"117413","main":false,"old":91,"new":null,"extra":0,"dues":0,"link":""},{"id":"b08","block":"B","flat":"B-104","meter":"117406","main":false,"old":393,"new":null,"extra":0,"dues":0,"link":""},{"id":"b09","block":"B","flat":"BS-01","meter":"7823","main":false,"old":106,"new":null,"extra":0,"dues":0,"link":""},{"id":"b10","block":"B","flat":"BS-02","meter":"16306","main":false,"old":219,"new":null,"extra":0,"dues":0,"link":""},{"id":"b11","block":"B","flat":"BS-03","meter":"3616","main":false,"old":1060,"new":null,"extra":0,"dues":0,"link":""},{"id":"b12","block":"B","flat":"BS-04","meter":"7740","main":false,"old":947,"new":null,"extra":0,"dues":0,"link":""},{"id":"b13","block":"B","flat":"B-103","meter":"8002","main":false,"old":1128,"new":null,"extra":0,"dues":0,"link":""},{"id":"b14","block":"B","flat":"BT-01","meter":"8316","main":false,"old":479,"new":null,"extra":0,"dues":0,"link":""},{"id":"b15","block":"B","flat":"BT-02","meter":"161806","main":false,"old":52,"new":null,"extra":0,"dues":0,"link":""},{"id":"c01","block":"C","flat":"CF-02","meter":"112255","main":false,"old":740,"new":null,"extra":0,"dues":0,"link":""},{"id":"c02","block":"C","flat":"CS-03","meter":"3569","main":false,"old":425,"new":null,"extra":0,"dues":0,"link":""},{"id":"c03","block":"C","flat":"CT-01","meter":"288390","main":false,"old":249,"new":null,"extra":0,"dues":0,"link":""},{"id":"c04","block":"C","flat":"CT-02","meter":"3593","main":false,"old":870,"new":null,"extra":0,"dues":0,"link":""},{"id":"c05","block":"C","flat":"CG-02","meter":"282581","main":false,"old":276,"new":null,"extra":0,"dues":0,"link":""},{"id":"c06","block":"C","flat":"CF-01","meter":"137315","main":false,"old":358,"new":null,"extra":0,"dues":0,"link":"c09"},{"id":"c07","block":"C","flat":"CF-04","meter":"137416","main":false,"old":245,"new":null,"extra":0,"dues":0,"link":"c09"},{"id":"c08","block":"C","flat":"CG-01","meter":"137471","main":false,"old":196,"new":null,"extra":0,"dues":0,"link":"c09"},{"id":"c09","block":"C","flat":"MAIN METER","meter":"156133","main":true,"old":2434,"new":null,"extra":0,"dues":0,"link":""},{"id":"c10","block":"C","flat":"CS-02","meter":"134396","main":false,"old":292,"new":null,"extra":0,"dues":0,"link":"c14"},{"id":"c11","block":"C","flat":"CS-04","meter":"23451","main":false,"old":595,"new":null,"extra":0,"dues":0,"link":"c14"},{"id":"c12","block":"C","flat":"CF-03","meter":"137174","main":false,"old":620,"new":null,"extra":0,"dues":0,"link":"c14"},{"id":"c13","block":"C","flat":"CG-03","meter":"133350","main":false,"old":95,"new":null,"extra":0,"dues":0,"link":"c14"},{"id":"c14","block":"C","flat":"MAIN METER","meter":"","main":true,"old":1277,"new":null,"extra":0,"dues":0,"link":""}]}};
+(function start() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
+  const src = saved && typeof saved === "object" && Object.keys(saved).length ? saved : JSON.parse(JSON.stringify(SEED));
+  for (const k in src) months[k] = normalize(src[k]);
+  loaded = true;
+  if (!saved) persist();
+  const ids = monthIds(); curMonth = ids[ids.length - 1] || null;
+  renderAll(); setStatus("");
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+})();
+</script>
+
+</body>
+</html>
