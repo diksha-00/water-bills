@@ -182,6 +182,15 @@ button { cursor: pointer; }
 .status { font-size: 0.85rem; color: var(--muted); }
 .status.err { color: var(--warn); font-weight: 600; }
 .status.ok { color: var(--ok); font-weight: 600; }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 14; background: rgb(0 0 0 / 0.4); }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--surface); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgb(0 0 0 / 0.2);
+  padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.sheet-in { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.sheet h2 { margin: 0; font-size: 1.3rem; font-weight: 800; }
+.sheet-opt { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; border: 2px solid var(--accent); border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-size: 1.2rem; font-weight: 700; padding: 10px 16px; text-align: left; }
+.sheet-opt.wa { --wa: #1a8f4c; background: var(--wa); border-color: var(--wa); color: #fff; }
+.sheet .f input { min-height: 52px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 1.3rem; font-weight: 700; padding: 4px 10px; width: 100%; font-family: inherit; color: var(--ink); }
+.sheet .f input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
 .lock { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; align-items: center; justify-content: center;
   padding: calc(24px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .lock-box { width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px; text-align: center; }
@@ -275,6 +284,27 @@ button { cursor: pointer; }
   </section>
 </div>
 
+<div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+<section id="pdf-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <div class="sheet-in">
+    <h2 id="sheet-title"></h2>
+    <button id="dl-btn" class="sheet-opt" type="button">
+      <svg width="26" height="26" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m0 0-4.5-4.5M10 13l4.5-4.5M3 17h14" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span id="dl-label"></span>
+    </button>
+    <button id="wa-btn" class="sheet-opt wa" type="button">
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.6 7.6c.3-.6.6-.6.9-.6h.6c.2 0 .4 0 .6.5l.8 1.9c.1.3 0 .5-.1.7l-.5.6c-.2.2-.2.4 0 .7.6 1 1.4 1.8 2.5 2.4.3.2.5.1.7-.1l.6-.7c.2-.2.4-.3.7-.2l1.8.9c.3.1.4.3.4.5 0 .5-.2 1.3-.8 1.7-.6.4-1.6.6-3.4-.2-2.3-1-3.8-3.1-4.2-3.8-.5-.7-.9-1.8-.9-2.7 0-.6.1-1.2.3-1.6Z" fill="currentColor"/></svg>
+      <span id="wa-label"></span>
+    </button>
+    <div class="f">
+      <label class="lbl" for="wa-num" id="wa-num-label"></label>
+      <input id="wa-num" class="num" type="tel" inputmode="tel" autocomplete="off" placeholder="98XXXXXXXX">
+    </div>
+    <p id="wa-hint" class="muted-line"></p>
+    <button id="sheet-close" class="ghost-btn" type="button"></button>
+  </div>
+</section>
+
 <div id="lock" class="lock" hidden>
   <form id="lock-form" class="lock-box" autocomplete="off">
     <svg class="drop" viewBox="0 0 22 28" aria-hidden="true"><path d="M11 1C11 1 2 12 2 18a9 9 0 0 0 18 0C20 12 11 1 11 1Z" fill="var(--accent)"/></svg>
@@ -310,6 +340,9 @@ const T = {
     title: "Water Bills", rate: "Rate per unit", perUnit: "per unit", block: "Block",
     old: "Old", new: "New", units: "Units", dues: "Dues ₹", meter: "Meter", mainMeter: "Main meter",
     entered: "{n} of {t} flats entered", blockTotal: "Block {b} total", pdf: "PDF",
+    sheetTitle: "Block {b} · {m}", downloadPdf: "Download PDF", sendWa: "Send PDF on WhatsApp", waNumber: "WhatsApp number",
+    waHint: "WhatsApp opens with the PDF attached. Choose the contact for this number and tap Send.",
+    waText: "{b}-Block water bill, {m}. Total {a}.", waAttach: "(Please attach the downloaded PDF.)",
     pdfSaved: "PDF saved.", pdfNo: "PDF maker did not load. Check internet and reload the page.", pdfFail: "PDF was not saved.",
     startNext: "Start {m} readings", nextHelp: "This month's new readings will become the old readings for {m}. This month stays saved.",
     missing: "{n} flats still have no new reading this month.", yesStart: "Yes, start {m}", cancel: "Cancel",
@@ -340,6 +373,9 @@ const T = {
     title: "पानी का बिल", rate: "प्रति यूनिट दर", perUnit: "प्रति यूनिट", block: "ब्लॉक",
     old: "पुराना", new: "नया", units: "यूनिट", dues: "बकाया ₹", meter: "मीटर", mainMeter: "मुख्य मीटर",
     entered: "{t} में से {n} फ्लैट भरे", blockTotal: "ब्लॉक {b} कुल", pdf: "PDF",
+    sheetTitle: "ब्लॉक {b} · {m}", downloadPdf: "PDF डाउनलोड करें", sendWa: "WhatsApp पर PDF भेजें", waNumber: "WhatsApp नंबर",
+    waHint: "WhatsApp में PDF जुड़ी हुई खुलेगी। इस नंबर वाला संपर्क चुनें और भेजें दबाएँ।",
+    waText: "{b}-ब्लॉक पानी बिल, {m}। कुल {a}।", waAttach: "(कृपया डाउनलोड की गई PDF जोड़ें।)",
     pdfSaved: "PDF सेव हो गई।", pdfNo: "PDF नहीं बन पाई। इंटरनेट देखें और पेज दोबारा खोलें।", pdfFail: "PDF सेव नहीं हुई।",
     startNext: "{m} की रीडिंग शुरू करें", nextHelp: "इस महीने की नई रीडिंग {m} की पुरानी रीडिंग बन जाएगी। यह महीना सेव रहेगा।",
     missing: "{n} फ्लैट की नई रीडिंग अभी बाकी है।", yesStart: "हाँ, {m} शुरू करें", cancel: "रद्द करें",
@@ -852,20 +888,61 @@ $("next-no").onclick = closeConfirm;
 $("next-yes").onclick = () => {
   const mo = M(); if (!mo) return;
   const rows = mo.rows.map(r => ({ ...r, old: r.new != null ? r.new : r.old, new: null, extra: 0, dues: 0 }));
-  createMonth(nextId(curMonth), rows, mo.rate);
+  createMonth(nextId(curMonth), rows, mo.rate, mo.wa || "");
 };
-function createMonth(id, rows, rate = 0) {
+function createMonth(id, rows, rate = 0, wa = "") {
   if (readOnly) return;
-  months[id] = { month: id, rate, rows };
+  months[id] = { month: id, rate, wa, rows };
   curMonth = id; editMode = rows.length === 0; closeConfirm();
   renderAll(); scheduleSave(); window.scrollTo({ top: 0 });
 }
 
 /* ---------- PDF ---------- */
-$("pdf-btn").onclick = async () => {
+/* PDF menu: download, or send on WhatsApp */
+const waDigits = s => { let d = String(s || "").replace(/\D/g, ""); if (d.length === 10) d = "91" + d; return d; };
+function currentWa() { const mo = M(); if (mo && mo.wa) return mo.wa; const ids = monthIds(); for (let i = ids.length - 1; i >= 0; i--) if (months[ids[i]].wa) return months[ids[i]].wa; return ""; }
+function openPdfSheet() {
   const mo = M(); if (!mo || !curBlock) return;
-  if (!window.jspdf) { showNotice(t("pdfNo")); return; }
-  const block = curBlock;
+  $("sheet-title").textContent = t("sheetTitle", { b: curBlock, m: monthLabel(curMonth) });
+  $("dl-label").textContent = t("downloadPdf");
+  $("wa-label").textContent = t("sendWa");
+  $("wa-num-label").textContent = t("waNumber");
+  $("wa-hint").textContent = t("waHint");
+  $("sheet-close").textContent = t("cancel");
+  if (document.activeElement !== $("wa-num")) $("wa-num").value = currentWa();
+  $("pdf-sheet").hidden = false; $("sheet-backdrop").hidden = false;
+}
+function closePdfSheet() { $("pdf-sheet").hidden = true; $("sheet-backdrop").hidden = true; }
+$("pdf-btn").onclick = openPdfSheet;
+$("sheet-close").onclick = closePdfSheet;
+$("sheet-backdrop").onclick = closePdfSheet;
+$("wa-num").addEventListener("input", e => {
+  const mo = M(); if (!mo || readOnly) return;
+  mo.wa = e.target.value.replace(/[^\d+ ]/g, "").trim(); scheduleSave();
+});
+$("dl-btn").onclick = () => {
+  const p = buildPdf(curBlock); if (!p) return;
+  try { p.doc.save(p.filename); showNotice(""); setStatusMsg(t("pdfSaved")); closePdfSheet(); } catch (e) { showNotice(t("pdfFail")); }
+};
+$("wa-btn").onclick = async () => {
+  const p = buildPdf(curBlock); if (!p) return;
+  const num = waDigits($("wa-num").value || currentWa());
+  const text = t("waText", { b: curBlock, m: monthLabel(curMonth, "en", { month: "long", year: "numeric" }), a: money(p.total) });
+  const file = new File([p.doc.output("blob")], p.filename, { type: "application/pdf" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: p.filename, text }); closePdfSheet(); }
+    catch (e) { if (e && e.name !== "AbortError") showNotice(t("pdfFail")); }
+    return;
+  }
+  /* no file sharing (e.g. computer): save the PDF and open the WhatsApp chat to attach it */
+  try { p.doc.save(p.filename); } catch (e) {}
+  const url = (num ? "https://wa.me/" + num : "https://wa.me/") + "?text=" + encodeURIComponent(text + " " + t("waAttach"));
+  window.open(url, "_blank", "noopener");
+  closePdfSheet();
+};
+function buildPdf(block) {
+  const mo = M(); if (!mo || !block) return null;
+  if (!window.jspdf) { showNotice(t("pdfNo")); return null; }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
@@ -905,7 +982,7 @@ $("pdf-btn").onclick = async () => {
     doc.text(`Generated ${new Date().toLocaleDateString("en-IN")} · Page ${p} of ${pages}`, W - 14, doc.internal.pageSize.getHeight() - 7, { align: "right" });
   }
   const filename = `${block}-Block-Water-${monthLabel(curMonth, "en", { month: "short", year: "numeric" }).replace(/\s+/g, "-")}.pdf`;
-  try { doc.save(filename); showNotice(""); setStatusMsg(t("pdfSaved")); } catch (e) { showNotice(t("pdfFail")); }
+  return { doc, filename, total: round2(total) };
 };
 function setStatusMsg(msg) { const el = $("save-status"); el.className = "status"; el.textContent = msg; }
 
