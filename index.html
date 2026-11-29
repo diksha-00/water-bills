@@ -547,7 +547,7 @@ async function rpc(fn, args) {
   if (!r.ok) { const e = new Error((body && body.message) || "HTTP " + r.status); e.code = body && body.code; e.status = r.status; throw e; }
   return body;
 }
-let syncTimer = null, syncing = false;
+let syncTimer = null, syncing = false, pickedMonth = false;
 function scheduleSync(delay = 1200) { if (!isOnlineMode() || !code) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, delay); }
 async function syncNow() {
   syncTimer = null;
@@ -578,7 +578,9 @@ async function pullRemote() {
     if (JSON.stringify(incoming) !== JSON.stringify(months)) {
       months = incoming;
       try { localStorage.setItem(STORE_KEY, JSON.stringify(months)); } catch (e) {}
-      const ids = monthIds(); if (!months[curMonth]) curMonth = ids[ids.length - 1] || null;
+      const ids = monthIds();
+      /* open on the newest month unless the person moved to another month themselves */
+      if (!months[curMonth] || !pickedMonth) curMonth = ids[ids.length - 1] || null;
       const a = document.activeElement;
       if (a && a.closest && a.closest("#list")) refreshDerived(); else renderAll();
     }
@@ -849,8 +851,8 @@ $("lang-en").onclick = () => setLang("en");
 $("lang-hi").onclick = () => setLang("hi");
 function setLang(l) { lang = l; try { localStorage.setItem("wb-lang", l); } catch (e) {} renderAll(); setStatus(lastStatus); }
 
-$("prev-month").onclick = () => { const ids = monthIds(); const i = ids.indexOf(curMonth); if (i > 0) { curMonth = ids[i - 1]; editMode = false; closeConfirm(); renderAll(); } };
-$("next-month").onclick = () => { const ids = monthIds(); const i = ids.indexOf(curMonth); if (i >= 0 && i < ids.length - 1) { curMonth = ids[i + 1]; editMode = false; closeConfirm(); renderAll(); } };
+$("prev-month").onclick = () => { pickedMonth = true; const ids = monthIds(); const i = ids.indexOf(curMonth); if (i > 0) { curMonth = ids[i - 1]; editMode = false; closeConfirm(); renderAll(); } };
+$("next-month").onclick = () => { pickedMonth = true; const ids = monthIds(); const i = ids.indexOf(curMonth); if (i >= 0 && i < ids.length - 1) { curMonth = ids[i + 1]; editMode = false; closeConfirm(); renderAll(); } };
 
 $("rate-input").addEventListener("input", e => {
   const mo = M(); if (!mo || readOnly) return;
@@ -888,14 +890,17 @@ $("list").addEventListener("focusin", e => {
   if (e.target.tagName !== "INPUT") return;
   /* tapping a box that already has a number selects it, so typing replaces it */
   const el = e.target;
-  if (el.value) setTimeout(() => { try { el.setSelectionRange(0, el.value.length); } catch (err) { el.select(); } }, 0);
+  clearTimeout(selectTimer);
+  if (el.value) selectTimer = setTimeout(() => { if (justFocused === el) { try { el.setSelectionRange(0, el.value.length); } catch (err) { el.select(); } } }, 0);
   setTimeout(() => {
     const r = e.target.getBoundingClientRect(), barTop = document.querySelector(".bar").getBoundingClientRect().top;
     if (r.bottom > barTop - 12 || r.top < 12) e.target.scrollIntoView({ block: "center", behavior: "smooth" });
   }, 250);
 });
 /* a tap can drop the selection when the finger lifts; select again right after focus */
-let justFocused = null;
+let justFocused = null, selectTimer = null;
+/* once a key is pressed, never re-select (that would wipe what was just typed) */
+$("list").addEventListener("keydown", () => { justFocused = null; clearTimeout(selectTimer); }, true);
 $("list").addEventListener("focusin", e => { if (e.target.tagName === "INPUT") { justFocused = e.target; setTimeout(() => { if (justFocused === e.target) justFocused = null; }, 600); } });
 $("list").addEventListener("pointerup", e => {
   const el = e.target;
