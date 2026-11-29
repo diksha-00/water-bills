@@ -356,7 +356,8 @@ const T = {
     split: "Add +{k} {uw} to each of {n} flats", splitDone: "+{k} {uw} added to each flat", unitOne: "unit", unitMany: "units",
     calc: "{u} units × {r} + {d} dues = {a}", needAll: "Enter all readings in this group to work out common use.",
     lower: "New reading must be the same or more than old ({o}). Please check.",
-    high: "Very high: {u} units this month. Please check the reading.", meterHint: "Meter {m} + {e} added", reset: "Undo",
+    high: "Very high: {u} units this month. Please check the reading.",
+    digits: "New reading should have {d} digits, like the old reading ({o}). Please check.", meterHint: "Meter {m} + {e} added", reset: "Undo",
     saving: "Saving…", saved: "Saved", saveErr: "Not saved. Phone storage may be full.",
     loading: "Loading readings…", slow: "Readings are taking long to load. Check the internet connection.",
     noDb: "Readings can't be saved in this view. Open this page in Claude while signed in.",
@@ -391,7 +392,8 @@ const T = {
     split: "हर फ्लैट में +{k} {uw} जोड़ें ({n} फ्लैट)", splitDone: "हर फ्लैट में +{k} {uw} जोड़े गए", unitOne: "यूनिट", unitMany: "यूनिट",
     calc: "{u} यूनिट × {r} + {d} बकाया = {a}", needAll: "साझा खपत के लिए इस समूह की सभी रीडिंग भरें।",
     lower: "नई रीडिंग पुरानी ({o}) के बराबर या ज़्यादा होनी चाहिए। कृपया जाँचें।",
-    high: "बहुत ज़्यादा: इस महीने {u} यूनिट। कृपया रीडिंग जाँचें।", meterHint: "मीटर {m} + {e} जोड़े", reset: "हटाएँ",
+    high: "बहुत ज़्यादा: इस महीने {u} यूनिट। कृपया रीडिंग जाँचें।",
+    digits: "नई रीडिंग पुरानी रीडिंग ({o}) की तरह {d} अंकों की होनी चाहिए। कृपया जाँचें।", meterHint: "मीटर {m} + {e} जोड़े", reset: "हटाएँ",
     saving: "सेव हो रहा है…", saved: "सेव हो गया", saveErr: "सेव नहीं हुआ। फोन की मेमोरी भरी हो सकती है।",
     loading: "रीडिंग लोड हो रही है…", slow: "रीडिंग लोड होने में देर हो रही है। इंटरनेट देखें।",
     noDb: "इस व्यू में रीडिंग सेव नहीं हो सकती। Claude में साइन इन करके यह पेज खोलें।",
@@ -429,9 +431,22 @@ const parseNum = s => { s = String(s ?? "").replace(/,/g, "").trim(); if (s === 
 const round2 = n => Math.round(n * 100) / 100;
 /* a new reading only counts when it is the same or higher than the old reading */
 const HIGH_UNITS = 100; /* more than this in a month is almost always a typing slip */
-const isLower = r => r.new != null && r.old != null && r.new < r.old;
-const hasReading = r => r.new != null && !isLower(r);
-const meterUnits = r => (r.new != null && r.old != null && !isLower(r)) ? round2(r.new - r.old) : null;
+/* digit rule: the new reading has as many digits as the old one (1090 -> 4 digits).
+   Only a meter close to rolling over (e.g. 9950 -> 10010) may gain one digit, and then by at most 100 units. */
+const digitsOf = n => String(Math.trunc(Math.abs(n))).length;
+const nearRollover = r => r.old != null && r.old >= Math.pow(10, digitsOf(r.old)) - 100;
+const maxDigits = r => r.old == null ? 9 : digitsOf(r.old) + (nearRollover(r) ? 1 : 0);
+function badReason(r) {
+  if (r.new == null || r.old == null) return null;
+  if (r.new < r.old) return "lower";
+  const d = digitsOf(r.new), od = digitsOf(r.old);
+  if (d > od && !(d === od + 1 && nearRollover(r) && r.new - r.old <= 100)) return "digits";
+  return null;
+}
+const isLower = r => badReason(r) !== null;
+const hasReading = r => r.new != null && !badReason(r);
+const meterUnits = r => (r.new != null && r.old != null && !badReason(r)) ? round2(r.new - r.old) : null;
+const badText = r => badReason(r) === "digits" ? t("digits", { d: digitsOf(r.old), o: r.old }) : t("lower", { o: r.old });
 const unitsOf = r => { const m = meterUnits(r); return m == null ? null : round2(m + (r.extra || 0)); };
 const amountOf = (r, rate) => { if (r.main) return null; const u = unitsOf(r); return u == null ? null : round2(u * (rate || 0) + (r.dues || 0)); };
 const money = n => "₹" + Number(n).toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -684,7 +699,7 @@ function entryCard(r, parent) {
       <div class="card-top"><div><div class="main-badge">${esc(t("mainMeter"))}</div><div class="main-meter-no num">${esc(mainName(r))}</div></div><div class="no-price">${esc(t("noPrice"))}</div></div>
       <div class="fields three">
         <div class="f"><span class="lbl">${esc(t("old"))}</span><span class="val num">${esc(numTxt(r.old) || "—")}</span></div>
-        <div class="f"><label class="lbl" for="new-${id}">${esc(t("new"))}</label><input id="new-${id}" class="num new-in" data-k="new" inputmode="numeric" enterkeyhint="next" autocomplete="off" value="${esc(numTxt(r.new))}"${ro}></div>
+        <div class="f"><label class="lbl" for="new-${id}">${esc(t("new"))}</label><input id="new-${id}" class="num new-in" data-k="new" inputmode="numeric" maxlength="${maxDigits(r)}" enterkeyhint="next" autocomplete="off" value="${esc(numTxt(r.new))}"${ro}></div>
         <div class="f"><span class="lbl">${esc(t("units"))}</span><span class="val num" data-f="mu"></span></div>
       </div>
       <div class="hint" data-f="hint"></div>
@@ -698,7 +713,7 @@ function entryCard(r, parent) {
     </div>
     <div class="fields">
       <div class="f"><span class="lbl">${esc(t("old"))}</span><span class="val num">${esc(numTxt(r.old) || "—")}</span></div>
-      <div class="f"><label class="lbl" for="new-${id}">${esc(t("new"))}</label><input id="new-${id}" class="num new-in" data-k="new" inputmode="numeric" enterkeyhint="next" autocomplete="off" value="${esc(numTxt(r.new))}"${ro}></div>
+      <div class="f"><label class="lbl" for="new-${id}">${esc(t("new"))}</label><input id="new-${id}" class="num new-in" data-k="new" inputmode="numeric" maxlength="${maxDigits(r)}" enterkeyhint="next" autocomplete="off" value="${esc(numTxt(r.new))}"${ro}></div>
       <div class="f"><label class="lbl" for="units-${id}">${esc(t("units"))}</label><input id="units-${id}" class="num" data-k="units" inputmode="numeric" autocomplete="off"${ro}></div>
       <div class="f"><label class="lbl" for="dues-${id}">${esc(t("dues"))}</label><input id="dues-${id}" class="num" data-k="dues" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(r.dues ? numTxt(r.dues) : "")}"${ro}></div>
     </div>
@@ -766,7 +781,7 @@ function refreshDerived() {
       if (r.main) {
         card.querySelector('[data-f="mu"]').textContent = mu == null ? "—" : mu;
         hint.className = "hint" + (bad ? " warn" : "");
-        hint.textContent = bad ? t("lower", { o: r.old }) : "";
+        hint.textContent = bad ? badText(r) : "";
         card.querySelector('[data-f="group"]').innerHTML = groupInfo(r);
         return;
       }
@@ -780,7 +795,7 @@ function refreshDerived() {
       amt.classList.toggle("empty", a == null);
       const calc = card.querySelector('[data-f="calc"]');
       calc.textContent = (a != null && r.dues) ? t("calc", { u, r: money(rate), d: money(r.dues), a: money(a) }) : "";
-      if (bad) { hint.className = "hint warn"; hint.textContent = t("lower", { o: r.old }); }
+      if (bad) { hint.className = "hint warn"; hint.textContent = badText(r); }
       else if (u != null && u > HIGH_UNITS) { hint.className = "hint warn"; hint.textContent = t("high", { u }); }
       else if (r.extra && mu != null) {
         hint.className = "hint";
