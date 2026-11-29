@@ -357,6 +357,8 @@ const T = {
     calc: "{u} units × {r} + {d} dues = {a}", needAll: "Enter all readings in this group to work out common use.",
     lower: "New reading must be the same or more than old ({o}). Please check.",
     high: "Very high: {u} units this month. Please check the reading.",
+    spike: "{u} units is much more than last month ({p} units). Please check the reading.",
+    zeroUse: "0 units this month, but last month was {p} units. Please check the reading.",
     digits: "New reading should have {d} digits, like the old reading ({o}). Please check.", meterHint: "Meter {m} + {e} added", reset: "Undo",
     saving: "Saving…", saved: "Saved", saveErr: "Not saved. Phone storage may be full.",
     loading: "Loading readings…", slow: "Readings are taking long to load. Check the internet connection.",
@@ -393,6 +395,8 @@ const T = {
     calc: "{u} यूनिट × {r} + {d} बकाया = {a}", needAll: "साझा खपत के लिए इस समूह की सभी रीडिंग भरें।",
     lower: "नई रीडिंग पुरानी ({o}) के बराबर या ज़्यादा होनी चाहिए। कृपया जाँचें।",
     high: "बहुत ज़्यादा: इस महीने {u} यूनिट। कृपया रीडिंग जाँचें।",
+    spike: "{u} यूनिट पिछले महीने ({p} यूनिट) से बहुत ज़्यादा है। कृपया रीडिंग जाँचें।",
+    zeroUse: "इस महीने 0 यूनिट, पर पिछले महीने {p} यूनिट थे। कृपया रीडिंग जाँचें।",
     digits: "नई रीडिंग पुरानी रीडिंग ({o}) की तरह {d} अंकों की होनी चाहिए। कृपया जाँचें।", meterHint: "मीटर {m} + {e} जोड़े", reset: "हटाएँ",
     saving: "सेव हो रहा है…", saved: "सेव हो गया", saveErr: "सेव नहीं हुआ। फोन की मेमोरी भरी हो सकती है।",
     loading: "रीडिंग लोड हो रही है…", slow: "रीडिंग लोड होने में देर हो रही है। इंटरनेट देखें।",
@@ -446,6 +450,20 @@ function badReason(r) {
 const isLower = r => badReason(r) !== null;
 const hasReading = r => r.new != null && !badReason(r);
 const meterUnits = r => (r.new != null && r.old != null && !badReason(r)) ? round2(r.new - r.old) : null;
+/* compare a meter's use with the same meter last month */
+function lastMonthUnits(r) {
+  const ids = monthIds(), i = ids.indexOf(curMonth);
+  if (i <= 0) return null;
+  const prev = months[ids[i - 1]].rows.find(x => x.id === r.id);
+  return prev ? meterUnits(prev) : null;
+}
+function compareText(r) {
+  const mu = meterUnits(r), p = lastMonthUnits(r);
+  if (mu == null || p == null || p <= 0) return "";
+  if (mu === 0) return t("zeroUse", { p });
+  if (mu > 3 * p && mu - p >= 10) return t("spike", { u: mu, p });
+  return "";
+}
 const badText = r => badReason(r) === "digits" ? t("digits", { d: digitsOf(r.old), o: r.old }) : t("lower", { o: r.old });
 const unitsOf = r => { const m = meterUnits(r); return m == null ? null : round2(m + (r.extra || 0)); };
 const amountOf = (r, rate) => { if (r.main) return null; const u = unitsOf(r); return u == null ? null : round2(u * (rate || 0) + (r.dues || 0)); };
@@ -781,7 +799,9 @@ function refreshDerived() {
       if (r.main) {
         card.querySelector('[data-f="mu"]').textContent = mu == null ? "—" : mu;
         hint.className = "hint" + (bad ? " warn" : "");
-        hint.textContent = bad ? badText(r) : "";
+        const cmp = bad ? "" : compareText(r);
+        if (cmp) hint.className = "hint warn";
+        hint.textContent = bad ? badText(r) : cmp;
         card.querySelector('[data-f="group"]').innerHTML = groupInfo(r);
         return;
       }
@@ -797,6 +817,7 @@ function refreshDerived() {
       calc.textContent = (a != null && r.dues) ? t("calc", { u, r: money(rate), d: money(r.dues), a: money(a) }) : "";
       if (bad) { hint.className = "hint warn"; hint.textContent = badText(r); }
       else if (u != null && u > HIGH_UNITS) { hint.className = "hint warn"; hint.textContent = t("high", { u }); }
+      else if (compareText(r)) { hint.className = "hint warn"; hint.textContent = compareText(r); }
       else if (r.extra && mu != null) {
         hint.className = "hint";
         hint.innerHTML = `<span class="num">${esc(t("meterHint", { m: mu, e: r.extra }))}</span>${readOnly ? "" : `<button class="mini" type="button" data-act="reset">${esc(t("reset"))}</button>`}`;
