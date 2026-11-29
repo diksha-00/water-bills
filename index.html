@@ -963,16 +963,16 @@ function buildPdf(block) {
     const a = amountOf(r, rate); if (a != null) total += a;
     const linkedNames = r.main ? rowsOf(block).filter(f => !f.main && f.link === r.id).map(f => f.flat).join(", ") : "";
     return [r.main ? "MAIN METER" + (linkedNames ? "\n(" + linkedNames + ")" : "") : (r.flat || ""), r.meter || "", numTxt(r.old), numTxt(r.new), unitTxt,
-      r.main ? "" : (r.dues ? rs(r.dues) : "-"), r.main ? "" : rs(a), "", ""];
+      r.main ? "" : (r.dues ? rs(r.dues) : "-"), r.main ? "" : rs(a), ""];
   });
-  body.push([{ content: "TOTAL", colSpan: 6, styles: { halign: "right", fontStyle: "bold" } }, { content: rs(round2(total)), styles: { fontStyle: "bold" } }, "", ""]);
+  body.push([{ content: "TOTAL", colSpan: 6, styles: { halign: "right", fontStyle: "bold" } }, { content: rs(round2(total)), styles: { fontStyle: "bold" } }, ""]);
   doc.autoTable({
     startY: 20, theme: "grid",
-    head: [["FLAT NO", "METER NO", "OLD UNIT", "NEW UNIT", "TOTAL UNIT", "DUES AMOUNT", "TOTAL AMOUNT", "RECEIVED AMOUNT", "SIGNATURE"]],
+    head: [["FLAT NO", "METER NO", "OLD UNIT", "NEW UNIT", "TOTAL UNIT", "DUES AMOUNT", "TOTAL AMOUNT", "RECEIVED AMOUNT"]],
     body,
     styles: { font: "helvetica", fontSize: 11, cellPadding: 2.2, minCellHeight: 10, valign: "middle", halign: "center", lineColor: [40, 40, 40], lineWidth: 0.25, textColor: [15, 15, 15] },
     headStyles: { fillColor: [225, 235, 238], textColor: [15, 15, 15], fontStyle: "bold", fontSize: 9.5 },
-    columnStyles: { 0: { cellWidth: 30, halign: "left" }, 1: { cellWidth: 26 }, 2: { cellWidth: 22 }, 3: { cellWidth: 22 }, 4: { cellWidth: 26 }, 5: { cellWidth: 26 }, 6: { cellWidth: 28 }, 7: { cellWidth: 40 }, 8: { cellWidth: 49 } },
+    columnStyles: { 0: { cellWidth: 36, halign: "left" }, 1: { cellWidth: 30 }, 2: { cellWidth: 25 }, 3: { cellWidth: 25 }, 4: { cellWidth: 30 }, 5: { cellWidth: 28 }, 6: { cellWidth: 35 }, 7: { cellWidth: 60 } },
     didParseCell: d => { if (d.section === "body" && rows[d.row.index]?.main) { d.cell.styles.fillColor = [238, 238, 238]; d.cell.styles.fontStyle = "italic"; } },
     margin: { left: 14, right: 14 }
   });
