@@ -123,6 +123,7 @@ button { cursor: pointer; }
 .hint:empty { display: none; }
 .calc { font-size: 1rem; color: var(--ink); font-weight: 600; background: var(--accent-soft); border-radius: 8px; padding: 4px 10px; align-self: flex-start; }
 .calc:empty { display: none; }
+.calc.warn { background: var(--warn-bg); color: var(--warn); }
 .hint.warn { color: var(--warn); font-weight: 600; }
 .mini { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 2px 10px; font-size: 0.9rem; color: var(--accent); min-height: 34px; }
 .group-info { font-size: 0.95rem; display: flex; flex-direction: column; gap: 8px; }
@@ -357,6 +358,8 @@ const T = {
     calc: "{u} units × {r} + {d} dues = {a}", needAll: "Enter all readings in this group to work out common use.",
     lower: "New reading must be the same or more than old ({o}). Please check.",
     high: "Very high: {u} units this month. Please check the reading.",
+    duesNoReading: "Dues {d} will be added once the new reading is entered.",
+    duesHigh: "Dues {d} looks high. Please check.",
     spike: "{u} units is much more than last month ({p} units). Please check the reading.",
     zeroUse: "0 units this month, but last month was {p} units. Please check the reading.",
     digits: "New reading should have {d} digits, like the old reading ({o}). Please check.", meterHint: "Meter {m} + {e} added", reset: "Undo",
@@ -395,6 +398,8 @@ const T = {
     calc: "{u} यूनिट × {r} + {d} बकाया = {a}", needAll: "साझा खपत के लिए इस समूह की सभी रीडिंग भरें।",
     lower: "नई रीडिंग पुरानी ({o}) के बराबर या ज़्यादा होनी चाहिए। कृपया जाँचें।",
     high: "बहुत ज़्यादा: इस महीने {u} यूनिट। कृपया रीडिंग जाँचें।",
+    duesNoReading: "नई रीडिंग भरने पर {d} बकाया जुड़ जाएगा।",
+    duesHigh: "बकाया {d} ज़्यादा लग रहा है। कृपया जाँचें।",
     spike: "{u} यूनिट पिछले महीने ({p} यूनिट) से बहुत ज़्यादा है। कृपया रीडिंग जाँचें।",
     zeroUse: "इस महीने 0 यूनिट, पर पिछले महीने {p} यूनिट थे। कृपया रीडिंग जाँचें।",
     digits: "नई रीडिंग पुरानी रीडिंग ({o}) की तरह {d} अंकों की होनी चाहिए। कृपया जाँचें।", meterHint: "मीटर {m} + {e} जोड़े", reset: "हटाएँ",
@@ -434,6 +439,15 @@ let pending = new Set(), saveTimer = null, dirty = false, inflight = false;
 const parseNum = s => { s = String(s ?? "").replace(/,/g, "").trim(); if (s === "") return null; const n = Number(s); return Number.isFinite(n) ? n : null; };
 const round2 = n => Math.round(n * 100) / 100;
 /* a new reading only counts when it is the same or higher than the old reading */
+/* dues rules: rupees only, no minus, at most 2 paise digits, at most ₹99,999 */
+const DUES_MAX_DIGITS = 5, DUES_HIGH = 5000;
+function cleanDues(v) {
+  let s = String(v || "").replace(/[^\d.]/g, "");
+  const dot = s.indexOf(".");
+  let whole = dot < 0 ? s : s.slice(0, dot), paise = dot < 0 ? null : s.slice(dot + 1).replace(/\./g, "").slice(0, 2);
+  whole = whole.replace(/^0+(?=\d)/, "").slice(0, DUES_MAX_DIGITS);
+  return paise === null ? whole : (whole || "0") + "." + paise;
+}
 const HIGH_UNITS = 100; /* more than this in a month is almost always a typing slip */
 /* digit rule: the new reading has as many digits as the old one (1090 -> 4 digits).
    Only a meter close to rolling over (e.g. 9950 -> 10010) may gain one digit, and then by at most 100 units. */
@@ -735,7 +749,7 @@ function entryCard(r, parent) {
       <div class="f"><span class="lbl">${esc(t("old"))}</span><span class="val num">${esc(numTxt(r.old) || "—")}</span></div>
       <div class="f"><label class="lbl" for="new-${id}">${esc(t("new"))}</label><input id="new-${id}" class="num new-in" data-k="new" inputmode="numeric" maxlength="${maxDigits(r)}" enterkeyhint="next" autocomplete="off" value="${esc(numTxt(r.new))}"${ro}></div>
       <div class="f"><label class="lbl" for="units-${id}">${esc(t("units"))}</label><input id="units-${id}" class="num" data-k="units" inputmode="numeric" autocomplete="off"${ro}></div>
-      <div class="f"><label class="lbl" for="dues-${id}">${esc(t("dues"))}</label><input id="dues-${id}" class="num" data-k="dues" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(r.dues ? numTxt(r.dues) : "")}"${ro}></div>
+      <div class="f"><label class="lbl" for="dues-${id}">${esc(t("dues"))}</label><input id="dues-${id}" class="num" data-k="dues" inputmode="decimal" maxlength="8" autocomplete="off" placeholder="0" value="${esc(r.dues ? numTxt(r.dues) : "")}"${ro}></div>
     </div>
     <div class="calc num" data-f="calc"></div>
     <div class="hint" data-f="hint"></div>
@@ -816,7 +830,14 @@ function refreshDerived() {
       amt.textContent = a == null ? "—" : money(a);
       amt.classList.toggle("empty", a == null);
       const calc = card.querySelector('[data-f="calc"]');
-      calc.textContent = (a != null && r.dues) ? t("calc", { u, r: money(rate), d: money(r.dues), a: money(a) }) : "";
+      let ctext = "", cwarn = false;
+      if (r.dues && a == null) { ctext = t("duesNoReading", { d: money(r.dues) }); cwarn = true; }
+      else if (r.dues) {
+        ctext = t("calc", { u, r: money(rate), d: money(r.dues), a: money(a) });
+        if (r.dues > DUES_HIGH) { ctext += " · " + t("duesHigh", { d: money(r.dues) }); cwarn = true; }
+      }
+      calc.textContent = ctext; calc.classList.toggle("warn", cwarn);
+      card.querySelector('[data-k="dues"]').classList.toggle("bad", r.dues > DUES_HIGH);
       if (bad) { hint.className = "hint warn"; hint.textContent = badText(r); }
       else if (u != null && u > HIGH_UNITS) { hint.className = "hint warn"; hint.textContent = t("high", { u }); }
       else if (compareText(r)) { hint.className = "hint warn"; hint.textContent = compareText(r); }
@@ -876,7 +897,11 @@ $("list").addEventListener("input", e => {
     const v = parseNum(e.target.value), mu = meterUnits(r);
     r.extra = (v == null || mu == null) ? 0 : round2(v - mu);
   }
-  else if (k === "dues") r.dues = parseNum(e.target.value) || 0;
+  else if (k === "dues") {
+    const c = cleanDues(e.target.value);
+    if (c !== e.target.value) e.target.value = c;
+    r.dues = round2(parseNum(c) || 0);
+  }
   else if (ek === "old") r.old = parseNum(e.target.value);
   else if (ek === "link") { r.link = e.target.value; r.extra = 0; scheduleSave(); renderAll(); const s = $("el-" + r.id); if (s) { s.focus(); s.scrollIntoView({ block: "center" }); } return; }
   else if (ek) r[ek] = e.target.value.trim();
@@ -890,22 +915,33 @@ $("list").addEventListener("focusin", e => {
   if (e.target.tagName !== "INPUT") return;
   /* tapping a box that already has a number selects it, so typing replaces it */
   const el = e.target;
-  clearTimeout(selectTimer);
-  if (el.value) selectTimer = setTimeout(() => { if (justFocused === el) { try { el.setSelectionRange(0, el.value.length); } catch (err) { el.select(); } } }, 0);
+  focusEl = el; typedSinceFocus = false; focusAt = Date.now();
+  if (el.value) { selectAllIfFresh(el); setTimeout(() => selectAllIfFresh(el), 0); setTimeout(() => selectAllIfFresh(el), 80); }
   setTimeout(() => {
     const r = e.target.getBoundingClientRect(), barTop = document.querySelector(".bar").getBoundingClientRect().top;
     if (r.bottom > barTop - 12 || r.top < 12) e.target.scrollIntoView({ block: "center", behavior: "smooth" });
   }, 250);
 });
-/* a tap can drop the selection when the finger lifts; select again right after focus */
-let justFocused = null, selectTimer = null;
-/* once a key is pressed, never re-select (that would wipe what was just typed) */
-$("list").addEventListener("keydown", () => { justFocused = null; clearTimeout(selectTimer); }, true);
-$("list").addEventListener("focusin", e => { if (e.target.tagName === "INPUT") { justFocused = e.target; setTimeout(() => { if (justFocused === e.target) justFocused = null; }, 600); } });
-$("list").addEventListener("pointerup", e => {
-  const el = e.target;
-  if (el === justFocused && el.value) { e.preventDefault(); justFocused = null; try { el.setSelectionRange(0, el.value.length); } catch (err) { el.select(); } }
+/* the selection is only made right after focus and never once a key is pressed
+   (re-selecting after typing would wipe what was just typed) */
+let focusEl = null, typedSinceFocus = false, focusAt = 0;
+function selectAllIfFresh(el) {
+  if (focusEl !== el || typedSinceFocus || !el.value || document.activeElement !== el) return;
+  try { el.setSelectionRange(0, el.value.length); } catch (err) { el.select(); }
+}
+$("list").addEventListener("keydown", () => { typedSinceFocus = true; }, true);
+$("list").addEventListener("beforeinput", () => { typedSinceFocus = true; }, true);
+/* a tap on the label above a box ("New", "Dues ₹") focuses that box: select its number too */
+$("list").addEventListener("click", e => {
+  const lab = e.target.closest("label[for]"); if (!lab) return;
+  const el = document.getElementById(lab.htmlFor);
+  if (el && el.tagName === "INPUT") { focusEl = el; typedSinceFocus = false; focusAt = Date.now(); setTimeout(() => selectAllIfFresh(el), 0); }
 });
+/* lifting the finger would normally drop the selection and place the cursor; keep the selection */
+["pointerup", "mouseup", "touchend"].forEach(type => $("list").addEventListener(type, e => {
+  const el = e.target;
+  if (el === focusEl && !typedSinceFocus && el.value && Date.now() - focusAt < 700) { e.preventDefault(); selectAllIfFresh(el); }
+}));
 $("list").addEventListener("keydown", e => {
   if (e.key !== "Enter" || e.target.dataset.k !== "new") return;
   e.preventDefault();
