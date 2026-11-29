@@ -181,6 +181,16 @@ button { cursor: pointer; }
 .bar .big-btn { flex: none; display: flex; align-items: center; gap: 8px; }
 .status { font-size: 0.85rem; color: var(--muted); }
 .status.err { color: var(--warn); font-weight: 600; }
+.status.ok { color: var(--ok); font-weight: 600; }
+.lock { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; align-items: center; justify-content: center;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.lock-box { width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px; text-align: center; }
+.lock-box h2 { margin: 0; font-size: 1.5rem; font-weight: 800; }
+.lock-box p { margin: 0; color: var(--muted); }
+.lock-box .drop { width: 40px; height: 50px; align-self: center; }
+.lock-box input { min-height: 60px; border: 2px solid var(--accent); border-radius: 12px; background: var(--bg); font-size: 1.5rem; font-weight: 700; text-align: center; letter-spacing: 0.08em; padding: 6px 10px; font-family: inherit; color: var(--ink); }
+.lock-box input:focus { outline: none; background: var(--surface); }
+.lock-lang { align-self: center; }
 @media (max-width: 380px) {
   .fields { gap: 6px; }
   .f input { font-size: 1.2rem; padding: 4px 6px; }
@@ -265,6 +275,22 @@ button { cursor: pointer; }
   </section>
 </div>
 
+<div id="lock" class="lock" hidden>
+  <form id="lock-form" class="lock-box" autocomplete="off">
+    <svg class="drop" viewBox="0 0 22 28" aria-hidden="true"><path d="M11 1C11 1 2 12 2 18a9 9 0 0 0 18 0C20 12 11 1 11 1Z" fill="var(--accent)"/></svg>
+    <h2 id="lock-title"></h2>
+    <p id="lock-help"></p>
+    <input id="lock-input" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" aria-labelledby="lock-title">
+    <input id="lock-input2" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" hidden>
+    <p id="lock-err" class="notice" hidden></p>
+    <button id="lock-btn" class="big-btn" type="submit"></button>
+    <div class="lang lock-lang" role="group" aria-label="Language">
+      <button id="lock-en" type="button">English</button>
+      <button id="lock-hi" type="button">हिंदी</button>
+    </div>
+  </form>
+</div>
+
 <footer class="bar">
   <div class="bar-in">
     <div class="bar-total">
@@ -301,6 +327,11 @@ const T = {
     backupSave: "Save backup file", backupRestore: "Restore from backup", lastBackup: "Last backup: {d}", never: "never",
     restoreAsk: "Replace all readings on this phone with the backup from {d}?", restoreYes: "Yes, restore", restored: "Backup restored.", badBackup: "This is not a Water Bills backup file.",
     savedPhone: "Saved on this phone", backupSaved: "Backup file saved.",
+    savedOnline: "Saved online ✓", uploading: "Saving online…", offlineSaved: "No internet. Saved on phone, will go online later.",
+    createTitle: "Create society passcode", createHelp: "First time setup. Choose a passcode of at least 8 characters. Everyone using this app will need it.",
+    createBtn: "Create passcode", againPh: "Type it again", mismatch: "The two passcodes don't match.", tooShort: "Use at least 8 characters.",
+    lockTitle: "Enter society passcode", lockHelp: "Asked only once on this phone.", lockBtn: "Open", lockWrong: "Wrong passcode. Try again.", lockNet: "No internet. Connect and try again.",
+    backupHelpOnline: "Readings are saved online. A backup file is only extra safety.",
     linkedFlats: "Linked flats", flatsWord: "{n} flats", noLinked: "No flats linked. Use Edit flats to link.",
     linkTo: "Linked to main meter", notLinked: "Not linked (own meter only)", mainNo: "Main meter {m}", noNumber: "no number",
     underMain: "Under main meter {m}", noPrice: "Reading only, no bill", tapToOpen: "Tap to show flats", tapToClose: "Tap to hide flats"
@@ -326,6 +357,11 @@ const T = {
     backupSave: "बैकअप फाइल सेव करें", backupRestore: "बैकअप से वापस लाएँ", lastBackup: "पिछला बैकअप: {d}", never: "कभी नहीं",
     restoreAsk: "इस फोन की सारी रीडिंग को {d} के बैकअप से बदल दें?", restoreYes: "हाँ, वापस लाएँ", restored: "बैकअप वापस आ गया।", badBackup: "यह पानी बिल की बैकअप फाइल नहीं है।",
     savedPhone: "इस फोन में सेव हो गया", backupSaved: "बैकअप फाइल सेव हो गई।",
+    savedOnline: "ऑनलाइन सेव हो गया ✓", uploading: "ऑनलाइन सेव हो रहा है…", offlineSaved: "इंटरनेट नहीं है। फोन में सेव है, बाद में ऑनलाइन होगा।",
+    createTitle: "सोसाइटी पासकोड बनाएँ", createHelp: "पहली बार की सेटिंग। कम से कम 8 अक्षर का पासकोड चुनें। ऐप इस्तेमाल करने वाले सभी को यह चाहिए होगा।",
+    createBtn: "पासकोड बनाएँ", againPh: "फिर से लिखें", mismatch: "दोनों पासकोड एक जैसे नहीं हैं।", tooShort: "कम से कम 8 अक्षर रखें।",
+    lockTitle: "सोसाइटी पासकोड डालें", lockHelp: "इस फोन पर सिर्फ एक बार पूछा जाएगा।", lockBtn: "खोलें", lockWrong: "पासकोड गलत है। फिर से डालें।", lockNet: "इंटरनेट नहीं है। जोड़कर फिर कोशिश करें।",
+    backupHelpOnline: "रीडिंग ऑनलाइन सेव होती है। बैकअप फाइल सिर्फ अतिरिक्त सुरक्षा के लिए है।",
     linkedFlats: "जुड़े फ्लैट", flatsWord: "{n} फ्लैट", noLinked: "कोई फ्लैट जुड़ा नहीं। जोड़ने के लिए 'फ्लैट बदलें' दबाएँ।",
     linkTo: "किस मुख्य मीटर से जुड़ा है", notLinked: "नहीं जुड़ा (सिर्फ अपना मीटर)", mainNo: "मुख्य मीटर {m}", noNumber: "बिना नंबर",
     underMain: "मुख्य मीटर {m} के अंदर", noPrice: "सिर्फ रीडिंग, बिल नहीं", tapToOpen: "फ्लैट देखने के लिए दबाएँ", tapToClose: "फ्लैट छिपाने के लिए दबाएँ"
@@ -405,16 +441,101 @@ function newRowId() { return "r" + Date.now().toString(36) + Math.random().toStr
 /* ---------- saving ---------- */
 function setStatus(kind) {
   const el = $("save-status");
-  el.className = "status" + (kind === "error" ? " err" : "");
-  el.textContent = kind === "saving" ? t("saving") : kind === "saved" ? t("savedPhone") : kind === "error" ? t("saveErr") : "";
+  el.className = "status" + (kind === "error" || kind === "offline" ? " err" : kind === "online" ? " ok" : "");
+  const m = { saving: "saving", saved: "savedPhone", error: "saveErr", online: "savedOnline", uploading: "uploading", offline: "offlineSaved" };
+  el.textContent = m[kind] ? t(m[kind]) : "";
 }
+
+/* ---------- online sync (Supabase) ---------- */
+const SB_URL = "";   // Supabase Project URL, e.g. https://abcd1234.supabase.co
+const SB_KEY = "";   // Supabase anon / publishable key (public by design)
+const isOnlineMode = () => !!(SB_URL && SB_KEY);
+let code = null;
+try { code = localStorage.getItem("wb-code"); } catch (e) {}
+let unsynced = new Set();
+try { unsynced = new Set(JSON.parse(localStorage.getItem("wb-unsynced") || "[]")); } catch (e) {}
+function saveUnsynced() { try { localStorage.setItem("wb-unsynced", JSON.stringify([...unsynced])); } catch (e) {} }
+async function rpc(fn, args) {
+  const headers = { "Content-Type": "application/json", apikey: SB_KEY };
+  if (SB_KEY.startsWith("eyJ")) headers.Authorization = "Bearer " + SB_KEY;
+  const r = await fetch(SB_URL.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, { method: "POST", headers, body: JSON.stringify(args) });
+  const body = await r.json().catch(() => null);
+  if (!r.ok) { const e = new Error((body && body.message) || "HTTP " + r.status); e.code = body && body.code; e.status = r.status; throw e; }
+  return body;
+}
+let syncTimer = null, syncing = false;
+function scheduleSync(delay = 1200) { if (!isOnlineMode() || !code) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, delay); }
+async function syncNow() {
+  syncTimer = null;
+  if (!isOnlineMode() || !code || !unsynced.size) return;
+  if (syncing) { scheduleSync(800); return; }
+  syncing = true; setStatus("uploading");
+  try {
+    for (const id of [...unsynced]) {
+      if (months[id]) await rpc("wb_save", { p_code: code, p_id: id, p_data: months[id] });
+      unsynced.delete(id); saveUnsynced();
+    }
+    setStatus("online");
+  } catch (e) {
+    if (e.code === "28P01") { lockOut(true); return; }
+    setStatus("offline"); scheduleSync(30000);
+  } finally { syncing = false; }
+}
+async function pullRemote() {
+  if (!isOnlineMode() || !code) return;
+  if (unsynced.size) { await syncNow(); if (unsynced.size) return; }
+  try {
+    const remote = await rpc("wb_load", { p_code: code });
+    if (!remote || !Object.keys(remote).length) {
+      Object.keys(months).forEach(id => unsynced.add(id)); saveUnsynced(); await syncNow(); return;
+    }
+    if (dirty || unsynced.size) return;
+    const incoming = {}; for (const k in remote) incoming[k] = normalize(remote[k]);
+    if (JSON.stringify(incoming) !== JSON.stringify(months)) {
+      months = incoming;
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(months)); } catch (e) {}
+      const ids = monthIds(); if (!months[curMonth]) curMonth = ids[ids.length - 1] || null;
+      const a = document.activeElement;
+      if (a && a.closest && a.closest("#list")) refreshDerived(); else renderAll();
+    }
+    setStatus("online");
+  } catch (e) {
+    if (e.code === "28P01") { lockOut(true); return; }
+    setStatus("offline");
+  }
+}
+let lockMode = "enter";
+function renderLock(errKey) {
+  const c = lockMode === "create";
+  $("lock-title").textContent = t(c ? "createTitle" : "lockTitle");
+  $("lock-help").textContent = t(c ? "createHelp" : "lockHelp");
+  $("lock-btn").textContent = t(c ? "createBtn" : "lockBtn");
+  $("lock-input2").hidden = !c;
+  $("lock-input2").placeholder = t("againPh");
+  $("lock-input2").setAttribute("aria-label", t("againPh"));
+  $("lock-en").setAttribute("aria-pressed", lang === "en");
+  $("lock-hi").setAttribute("aria-pressed", lang === "hi");
+  $("lock-err").hidden = !errKey;
+  $("lock-err").textContent = errKey ? t(errKey) : "";
+}
+function lockOut(wrong) {
+  code = null; try { localStorage.removeItem("wb-code"); } catch (e) {}
+  lockMode = "enter";
+  renderLock(wrong ? "lockWrong" : null);
+  $("lock").hidden = false; $("lock-input").value = ""; $("lock-input2").value = ""; $("lock-input").focus();
+  rpc("wb_has_passcode", {}).then(has => { if (has === false) { lockMode = "create"; renderLock(); } }).catch(() => {});
+}
+
 const STORE_KEY = "wb-months";
 function persist() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(months)); dirty = false; setStatus("saved"); }
-  catch (e) { setStatus("error"); }
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(months)); dirty = false;
+    if (isOnlineMode() && code) scheduleSync(); else setStatus("saved");
+  } catch (e) { setStatus("error"); }
 }
 function scheduleSave() {
   dirty = true; setStatus("saving");
+  if (curMonth) { unsynced.add(curMonth); saveUnsynced(); }
   clearTimeout(saveTimer); saveTimer = setTimeout(persist, 300);
 }
 function showNotice(msg) { const n = $("notice"); n.textContent = msg; n.hidden = !msg; }
@@ -792,7 +913,7 @@ function setStatusMsg(msg) { const el = $("save-status"); el.className = "status
 const dateTxt = iso => new Date(iso).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" });
 function renderBackup() {
   $("t-backup").textContent = t("backup");
-  $("t-backup-help").textContent = t("backupHelp");
+  $("t-backup-help").textContent = isOnlineMode() ? t("backupHelpOnline") : t("backupHelp");
   $("backup-save").textContent = t("backupSave");
   $("t-restore").textContent = t("backupRestore");
   $("restore-yes").textContent = t("restoreYes");
@@ -829,6 +950,7 @@ $("restore-yes").onclick = () => {
   months = {}; for (const k in pendingRestore.months) months[k] = normalize(pendingRestore.months[k]);
   pendingRestore = null; $("restore-confirm").hidden = true;
   const ids = monthIds(); curMonth = ids[ids.length - 1] || null; editMode = false;
+  ids.forEach(id => unsynced.add(id)); saveUnsynced();
   persist(); renderAll(); showNotice(""); setStatusMsg(t("restored")); window.scrollTo({ top: 0 });
 };
 const _renderAll = renderAll;
@@ -846,7 +968,37 @@ const SEED = {"2026-10":{"month":"2026-10","rate":100,"rows":[{"id":"a01","block
   const ids = monthIds(); curMonth = ids[ids.length - 1] || null;
   renderAll(); setStatus("");
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if (isOnlineMode()) {
+    if (code) pullRemote(); else lockOut(false);
+    window.addEventListener("online", () => pullRemote());
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pullRemote(); });
+  }
 })();
+
+/* passcode screen */
+$("lock-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = $("lock-input").value.trim(); if (!v) return;
+  if (lockMode === "create") {
+    if (v.length < 8) { renderLock("tooShort"); return; }
+    if (v !== $("lock-input2").value.trim()) { renderLock("mismatch"); return; }
+  }
+  const btn = $("lock-btn"); btn.disabled = true;
+  try {
+    if (lockMode === "create") {
+      const made = await rpc("wb_first_passcode", { p_new: v });
+      if (made !== true) { lockMode = "enter"; renderLock(); return; }
+    }
+    const ok = await rpc("wb_check", { p_code: v });
+    if (ok === true) {
+      code = v; try { localStorage.setItem("wb-code", v); } catch (err) {}
+      $("lock").hidden = true; pullRemote();
+    } else renderLock("lockWrong");
+  } catch (err) { renderLock("lockNet"); }
+  finally { btn.disabled = false; }
+});
+$("lock-en").onclick = () => { setLang("en"); renderLock(); };
+$("lock-hi").onclick = () => { setLang("hi"); renderLock(); };
 </script>
 
 </body>
