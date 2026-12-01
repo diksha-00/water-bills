@@ -123,6 +123,8 @@ button { cursor: pointer; }
 .hint:empty { display: none; }
 .calc { font-size: 1rem; color: var(--ink); font-weight: 600; background: var(--accent-soft); border-radius: 8px; padding: 4px 10px; align-self: flex-start; }
 .calc:empty { display: none; }
+.master { display: flex; flex-direction: column; gap: 8px; }
+.master-title { font-size: 1.05rem; }
 .stage { display: flex; flex-direction: column; gap: 10px; border-color: var(--accent); background: var(--accent-soft); }
 .stage p { margin: 0; font-size: 1.05rem; font-weight: 600; }
 .stage.locked { border-color: var(--ok); background: var(--ok-bg); }
@@ -250,6 +252,16 @@ button { cursor: pointer; }
     <span class="per" id="t-perunit"></span>
   </section>
 
+  <section class="panel master" id="master-panel">
+    <strong id="t-master" class="master-title"></strong>
+    <div class="fields three">
+      <div class="f"><label class="lbl" for="master-old" id="t-mold"></label><input id="master-old" class="num" inputmode="numeric" maxlength="9" autocomplete="off"></div>
+      <div class="f"><label class="lbl" for="master-new" id="t-mnew"></label><input id="master-new" class="num new-in" inputmode="numeric" enterkeyhint="done" autocomplete="off"></div>
+      <div class="f"><span class="lbl" id="t-munits"></span><span class="val num" id="master-units">—</span></div>
+    </div>
+    <div class="hint" id="master-hint"></div>
+  </section>
+
   <nav class="tabs" id="tabs" role="tablist"></nav>
 
   <div class="list-head">
@@ -362,7 +374,7 @@ const T = {
     old: "Old", new: "New", units: "Units", dues: "Dues ₹", meter: "Meter", mainMeter: "Main meter",
     entered: "{n} of {t} flats entered", blockTotal: "Block {b} total", pdf: "PDF",
     sheetTitle: "Block {b} · {m}", downloadPdf: "Download PDF", sendWa: "Send PDF on WhatsApp", waNumber: "WhatsApp number",
-    waHint: "WhatsApp opens with the PDF attached. Choose the contact for this number and tap Send.",
+    waHint: "Choose WhatsApp from the list, then the contact for this number, and tap Send. The PDF goes as a file.",
     waText: "{b}-Block water bill, {m}. Total {a}.", waAttach: "(Please attach the downloaded PDF.)",
     pdfSaved: "PDF saved.", pdfNo: "PDF maker did not load. Check internet and reload the page.", pdfFail: "PDF was not saved.",
     startNext: "Start {m} readings", nextHelp: "This month's new readings will become the old readings for {m}. This month stays saved.",
@@ -375,6 +387,8 @@ const T = {
     lower: "New reading must be the same or more than old ({o}). Please check.",
     high: "Very high: {u} units this month. Please check the reading.",
     duesNoReading: "Dues {d} will be added once the new reading is entered.",
+    master: "Society master meter", masterPdf: "SOCIETY MASTER METER",
+    waFallback: "PDF saved in Downloads. In WhatsApp tap the attach (pin) button, choose Document, then pick {f}.",
     recvBtn: "Mark {a} received", recvDone: "✓ Received {a} · {d}",
     lockedNote: "PDF made on {d}. Readings are locked. Tap a flat's green button when it pays.",
     unlock: "Change readings", paidCount: "Block {b} received {n}/{t}", paidAmt: "{p} of {a}",
@@ -408,7 +422,7 @@ const T = {
     old: "पुराना", new: "नया", units: "यूनिट", dues: "बकाया ₹", meter: "मीटर", mainMeter: "मुख्य मीटर",
     entered: "{t} में से {n} फ्लैट भरे", blockTotal: "ब्लॉक {b} कुल", pdf: "PDF",
     sheetTitle: "ब्लॉक {b} · {m}", downloadPdf: "PDF डाउनलोड करें", sendWa: "WhatsApp पर PDF भेजें", waNumber: "WhatsApp नंबर",
-    waHint: "WhatsApp में PDF जुड़ी हुई खुलेगी। इस नंबर वाला संपर्क चुनें और भेजें दबाएँ।",
+    waHint: "सूची में WhatsApp चुनें, फिर इस नंबर वाला संपर्क चुनें और भेजें दबाएँ। PDF फाइल की तरह जाएगी।",
     waText: "{b}-ब्लॉक पानी बिल, {m}। कुल {a}।", waAttach: "(कृपया डाउनलोड की गई PDF जोड़ें।)",
     pdfSaved: "PDF सेव हो गई।", pdfNo: "PDF नहीं बन पाई। इंटरनेट देखें और पेज दोबारा खोलें।", pdfFail: "PDF सेव नहीं हुई।",
     startNext: "{m} की रीडिंग शुरू करें", nextHelp: "इस महीने की नई रीडिंग {m} की पुरानी रीडिंग बन जाएगी। यह महीना सेव रहेगा।",
@@ -421,6 +435,8 @@ const T = {
     lower: "नई रीडिंग पुरानी ({o}) के बराबर या ज़्यादा होनी चाहिए। कृपया जाँचें।",
     high: "बहुत ज़्यादा: इस महीने {u} यूनिट। कृपया रीडिंग जाँचें।",
     duesNoReading: "नई रीडिंग भरने पर {d} बकाया जुड़ जाएगा।",
+    master: "सोसाइटी मास्टर मीटर", masterPdf: "SOCIETY MASTER METER",
+    waFallback: "PDF डाउनलोड में सेव हो गई। WhatsApp में अटैच (पिन) बटन दबाएँ, Document चुनें, फिर {f} चुनें।",
     recvBtn: "{a} प्राप्त हुए — दर्ज करें", recvDone: "✓ {a} प्राप्त · {d}",
     lockedNote: "PDF {d} को बनी। रीडिंग अब बंद हैं। फ्लैट भुगतान करे तो उसका हरा बटन दबाएँ।",
     unlock: "रीडिंग बदलें", paidCount: "ब्लॉक {b} प्राप्त {n}/{t}", paidAmt: "{a} में से {p}",
@@ -712,6 +728,7 @@ function renderAll() {
   const blocks = blocksOf(mo);
   if (!blocks.includes(curBlock)) curBlock = blocks[0] || null;
   renderTabs(blocks);
+  renderMaster();
   renderList();
 
   $("edit-toggle").hidden = !mo || readOnly || (!!curBlock && blockLocked(curBlock) && !editMode);
@@ -731,6 +748,34 @@ function renderAll() {
   $("pdf-btn").disabled = !curBlock;
   refreshDerived();
 }
+
+function renderMaster() {
+  const mo = M(), panel = $("master-panel");
+  panel.hidden = !mo;
+  if (!mo) return;
+  const m = mo.master || (mo.master = { old: null, new: null });
+  $("t-master").textContent = t("master");
+  $("t-mold").textContent = t("old"); $("t-mnew").textContent = t("new"); $("t-munits").textContent = t("units");
+  const oi = $("master-old"), ni = $("master-new");
+  /* old reading comes from last month; it can be typed only the first time or in Edit mode */
+  oi.readOnly = readOnly || !(editMode || m.old == null);
+  ni.readOnly = readOnly;
+  ni.maxLength = maxDigits(m);
+  if (document.activeElement !== oi) oi.value = numTxt(m.old);
+  if (document.activeElement !== ni) ni.value = numTxt(m.new);
+  const mu = meterUnits(m), bad = badReason(m);
+  $("master-units").textContent = mu == null ? "—" : mu;
+  ni.classList.toggle("bad", !!bad);
+  $("master-hint").className = "hint" + (bad ? " warn" : "");
+  $("master-hint").textContent = bad ? badText(m) : "";
+}
+["master-old", "master-new"].forEach(id => $(id).addEventListener("input", e => {
+  const mo = M(); if (!mo || readOnly || e.target.readOnly) return;
+  const m = mo.master || (mo.master = { old: null, new: null });
+  const v = parseNum(String(e.target.value).replace(/\D/g, ""));
+  if (id === "master-old") m.old = v; else m.new = v;
+  renderMaster(); scheduleSave();
+}));
 
 function renderTabs(blocks) {
   const nav = $("tabs");
@@ -1095,11 +1140,12 @@ $("next-no").onclick = closeConfirm;
 $("next-yes").onclick = () => {
   const mo = M(); if (!mo) return;
   const rows = mo.rows.map(r => ({ ...r, old: hasReading(r) ? r.new : r.old, new: null, extra: 0, dues: 0, recv: null }));
-  createMonth(nextId(curMonth), rows, mo.rate, mo.wa || "");
+  const mm = mo.master || {};
+  createMonth(nextId(curMonth), rows, mo.rate, mo.wa || "", { old: hasReading(mm) ? mm.new : (mm.old ?? null), new: null });
 };
-function createMonth(id, rows, rate = 0, wa = "") {
+function createMonth(id, rows, rate = 0, wa = "", master = { old: null, new: null }) {
   if (readOnly) return;
-  months[id] = { month: id, rate, wa, rows };
+  months[id] = { month: id, rate, wa, master, rows };
   curMonth = id; editMode = rows.length === 0; closeConfirm();
   renderAll(); scheduleSave(); window.scrollTo({ top: 0 });
 }
@@ -1136,13 +1182,14 @@ $("wa-btn").onclick = async () => {
   const num = waDigits($("wa-num").value || currentWa());
   const text = t("waText", { b: curBlock, m: monthLabel(curMonth, "en", { month: "long", year: "numeric" }), a: money(p.total) });
   const file = new File([p.doc.output("blob")], p.filename, { type: "application/pdf" });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: p.filename, text }); closePdfSheet(); markPdfDone(curBlock); }
-    catch (e) { if (e && e.name !== "AbortError") showNotice(t("pdfFail")); }
-    return;
+  /* share only the file: when text is added too, WhatsApp on some phones sends just the text */
+  if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+    try { await navigator.share({ files: [file] }); closePdfSheet(); markPdfDone(curBlock); return; }
+    catch (e) { if (e && e.name === "AbortError") return; /* otherwise fall back below */ }
   }
-  /* no file sharing (e.g. computer): save the PDF and open the WhatsApp chat to attach it */
+  /* this browser cannot hand a file to WhatsApp: save the PDF, explain how to attach it, open the chat */
   try { p.doc.save(p.filename); markPdfDone(curBlock); } catch (e) {}
+  showNotice(t("waFallback", { f: p.filename }));
   const url = (num ? "https://wa.me/" + num : "https://wa.me/") + "?text=" + encodeURIComponent(text + " " + t("waAttach"));
   window.open(url, "_blank", "noopener");
   closePdfSheet();
@@ -1155,8 +1202,19 @@ function buildPdf(block) {
   const W = doc.internal.pageSize.getWidth();
   const mLabel = monthLabel(curMonth, "en", { month: "short", year: "numeric" }).toUpperCase();
   doc.setFont("helvetica", "bold"); doc.setFontSize(16);
-  doc.text(`${block}-BLOCK COLLECTION FOR MONTH OF ${mLabel}`, W / 2, 14, { align: "center" });
+  const H = doc.internal.pageSize.getHeight();
+  doc.text(`${block}-BLOCK COLLECTION FOR MONTH OF ${mLabel}`, W / 2, 12, { align: "center" });
   doc.setFont("helvetica", "normal");
+  /* society master meter line under the title */
+  const ms = mo.master || {};
+  let startY = 17;
+  if (ms.old != null || ms.new != null) {
+    const mu = meterUnits(ms);
+    doc.setFontSize(11); doc.setFont("helvetica", "bold");
+    doc.text(`${t("masterPdf")}   OLD: ${numTxt(ms.old) || "-"}    NEW: ${hasReading(ms) ? numTxt(ms.new) : "-"}    UNITS: ${mu == null ? "-" : mu}`, W / 2, 19, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    startY = 23;
+  }
   const rate = mo.rate || 0;
   const rs = n => n == null ? "" : n.toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + "/-";
   /* paper order: linked flats first, then their main meter row */
@@ -1173,20 +1231,25 @@ function buildPdf(block) {
       r.main ? "" : (r.dues ? rs(r.dues) : "-"), r.main ? "" : rs(a), (!r.main && r.recv && a != null) ? rs(a) : ""];
   });
   body.push([{ content: "TOTAL", colSpan: 6, styles: { halign: "right", fontStyle: "bold" } }, { content: rs(round2(total)), styles: { fontStyle: "bold" } }, ""]);
+  /* size rows so the whole block fits on one A4 page */
+  const mainCount = rows.filter(r => r.main).length;
+  const lineUnits = 1 /* head */ + (rows.length - mainCount) + mainCount * 1.35 + 1 /* total */;
+  const rowH = Math.max(6.2, Math.min(10, (H - startY - 12) / lineUnits));
+  const fs = rowH >= 9 ? 11 : rowH >= 7.8 ? 10 : 9;
   doc.autoTable({
-    startY: 20, theme: "grid",
+    startY, theme: "grid", rowPageBreak: "avoid",
     head: [["FLAT NO", "METER NO", "OLD UNIT", "NEW UNIT", "TOTAL UNIT", "DUES AMOUNT", "TOTAL AMOUNT", "RECEIVED AMOUNT"]],
     body,
-    styles: { font: "helvetica", fontSize: 11, cellPadding: 2.2, minCellHeight: 10, valign: "middle", halign: "center", lineColor: [40, 40, 40], lineWidth: 0.25, textColor: [15, 15, 15] },
-    headStyles: { fillColor: [225, 235, 238], textColor: [15, 15, 15], fontStyle: "bold", fontSize: 9.5 },
+    styles: { font: "helvetica", fontSize: fs, cellPadding: { top: 0.8, bottom: 0.8, left: 2, right: 2 }, minCellHeight: rowH, valign: "middle", halign: "center", lineColor: [40, 40, 40], lineWidth: 0.25, textColor: [15, 15, 15] },
+    headStyles: { fillColor: [225, 235, 238], textColor: [15, 15, 15], fontStyle: "bold", fontSize: Math.min(9.5, fs) },
     columnStyles: { 0: { cellWidth: 36, halign: "left" }, 1: { cellWidth: 30 }, 2: { cellWidth: 25 }, 3: { cellWidth: 25 }, 4: { cellWidth: 30 }, 5: { cellWidth: 28 }, 6: { cellWidth: 35 }, 7: { cellWidth: 60 } },
-    didParseCell: d => { if (d.section === "body" && rows[d.row.index]?.main) { d.cell.styles.fillColor = [238, 238, 238]; d.cell.styles.fontStyle = "italic"; } },
-    margin: { left: 14, right: 14 }
+    didParseCell: d => { if (d.section === "body" && rows[d.row.index]?.main) { d.cell.styles.fillColor = [238, 238, 238]; d.cell.styles.fontStyle = "italic"; if (d.column.index === 0) d.cell.styles.fontSize = Math.min(fs, 8.5); } },
+    margin: { left: 14, right: 14, top: 10, bottom: 10 }
   });
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {
     doc.setPage(p); doc.setFontSize(8.5); doc.setTextColor(110);
-    doc.text(`Generated ${new Date().toLocaleDateString("en-IN")} · Page ${p} of ${pages}`, W - 14, doc.internal.pageSize.getHeight() - 7, { align: "right" });
+    doc.text(`Generated ${new Date().toLocaleDateString("en-IN")} · Page ${p} of ${pages}`, W - 14, H - 4, { align: "right" });
   }
   const filename = `${block}-Block-Water-${monthLabel(curMonth, "en", { month: "short", year: "numeric" }).replace(/\s+/g, "-")}.pdf`;
   return { doc, filename, total: round2(total) };
